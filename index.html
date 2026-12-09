@@ -62,7 +62,7 @@
             <span id="saveStatusText">Sẵn sàng</span>
           </span>
         </div>
-        <p class="text-xs text-slate-400 mt-0.5">Đơn vị: Triệu đồng • Công chuẩn (28/29/30/31 - 2) • K.phép -1tr/ngày</p>
+        <p class="text-xs text-slate-400 mt-0.5">ĐVT: Triệu đồng • Công = Ngày tháng - Nghỉ phép • K.phép -1tr/ngày</p>
       </div>
 
       <div class="flex items-center gap-2">
@@ -70,7 +70,7 @@
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
           </svg>
-          <span>Nhập Excel</span>
+          <span>Nhập Excel (Tên)</span>
           <input type="file" id="excelFileInput" class="hidden" />
         </label>
         <button id="btnClearAll" type="button" class="inline-flex items-center gap-1.5 bg-slate-700 hover:bg-rose-600 text-slate-200 hover:text-white text-sm font-medium px-3 py-2 rounded-lg transition">
@@ -112,9 +112,9 @@
         </div>
 
         <div class="bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
-          <div class="text-xs text-blue-600 font-medium">Ngày tháng / Công chuẩn</div>
+          <div class="text-xs text-blue-600 font-medium">Ngày tháng / Chia công</div>
           <div class="text-base sm:text-lg font-bold text-blue-900">
-            <span id="daysInMonthDisplay">30</span> ngày <span class="text-blue-400 mx-1">→</span> <span id="stdDaysDisplay" class="text-blue-700">28</span> công
+            <span id="daysInMonthDisplay">30</span> ngày <span class="text-blue-400 mx-1">→</span> chia <span id="stdDaysDisplay" class="text-blue-700">28</span>
           </div>
         </div>
 
@@ -163,14 +163,14 @@
       </div>
       <h2 class="text-lg font-bold text-slate-800">Bảng lương đang trống</h2>
       <p class="text-sm text-slate-500 max-w-md mx-auto mt-1.5">
-        Để bảo mật tuyệt đối, công cụ không lưu sẵn dữ liệu mẫu. Hãy nhập file Excel từ iPhone hoặc thêm nhân viên thủ công để bắt đầu.
+        Để bảo mật tuyệt đối, công cụ không lưu sẵn dữ liệu mẫu. Bấm nhập Excel để lấy danh sách STT & Tên nhân viên hoặc thêm thủ công.
       </p>
       <div class="mt-6 flex flex-wrap justify-center gap-3">
         <button type="button" onclick="document.getElementById('excelFileInput').click()" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2.5 rounded-lg shadow transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
           </svg>
-          Nhập từ file Excel
+          Nhập STT & Tên từ Excel
         </button>
         <button type="button" onclick="addEmployee()" class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-medium px-5 py-2.5 rounded-lg transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -192,13 +192,13 @@
                 <th class="py-3 px-3 sticky-name-col bg-slate-800 min-w-[150px]">Họ và tên</th>
                 <th class="py-3 px-2.5 text-right min-w-[115px]">Lương CB (tr)</th>
                 <th class="py-3 px-2.5 text-center min-w-[110px]">Chế độ</th>
-                <th class="py-3 px-2.5 text-center min-w-[90px]">Ngày công</th>
-                <th class="py-3 px-2.5 text-center min-w-[90px]">Nghỉ phép</th>
+                <th class="py-3 px-2.5 text-center min-w-[95px]">Nghỉ phép</th>
+                <th class="py-3 px-2.5 text-center min-w-[95px] bg-blue-950/60">Ngày công</th>
                 <th class="py-3 px-2.5 text-center min-w-[105px] bg-rose-950/60">K.phép (-1tr)</th>
                 <th class="py-3 px-2.5 text-right min-w-[110px]">Phụ cấp (tr)</th>
                 <th class="py-3 px-2.5 text-right min-w-[110px]">Tạm ứng (tr)</th>
                 <th class="py-3 px-3 text-right min-w-[125px] bg-slate-900">Thực lãnh (tr)</th>
-                <th class="py-3 px-3 min-w-[210px]">Cách tính</th>
+                <th class="py-3 px-3 min-w-[220px]">Cách tính</th>
                 <th class="py-3 px-2 text-center w-10"></th>
               </tr>
             </thead>
@@ -244,11 +244,11 @@
   <div id="sheetPickerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
       <div class="px-5 py-4 bg-slate-800 text-white flex items-center justify-between">
-        <h3 class="font-bold text-base">Chọn bảng lương cần nhập</h3>
+        <h3 class="font-bold text-base">Chọn danh sách nhân viên cần nhập</h3>
         <button type="button" onclick="closeModal('sheetPickerModal')" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
       </div>
       <div class="p-4">
-        <p class="text-xs text-slate-500 mb-3">Tìm thấy nhiều bảng lương trong file Excel. Chọn bảng bạn muốn nạp (mới nhất xếp trên):</p>
+        <p class="text-xs text-slate-500 mb-3">Tìm thấy nhiều bảng trong file Excel. Chọn bảng để lấy STT & Họ tên (mới nhất xếp trên):</p>
         <div id="sheetPickerList" class="space-y-2 max-h-72 overflow-y-auto ios-scroll"></div>
       </div>
     </div>
@@ -397,12 +397,14 @@
       return Math.ceil((val - 1e-9) * 100) / 100;
     }
 
-    function calcEmployee(emp, stdDays) {
+    // Công thức mới: Ngày công = Số ngày trong tháng - Nghỉ phép
+    // Lương = ROUNDUP((Lương CB / (Số ngày tháng - 2)) * Ngày công, 2) + Phụ cấp - Tạm ứng - Không phép * 1
+    function calcEmployee(emp, daysInMonth, stdDays) {
       const base = parseVNNumber(emp.baseSalary);
-      const days = parseVNNumber(emp.workDays);
-      const paidLeave = parseVNNumber(emp.paidLeave);
-      const unpaidLeave = parseVNNumber(emp.unpaidLeave);
-      const unpaidPenalty = Math.round(unpaidLeave * 1 * 100) / 100; // 1 triệu / ngày không phép
+      const paidLeave = Math.max(0, parseVNNumber(emp.paidLeave));
+      const days = Math.max(0, Math.round((daysInMonth - paidLeave) * 100) / 100);
+      const unpaidLeave = Math.max(0, parseVNNumber(emp.unpaidLeave));
+      const unpaidPenalty = Math.round(unpaidLeave * 1 * 100) / 100;
       const bonus = parseVNNumber(emp.bonus);
       const deduct = parseVNNumber(emp.deduct);
       let workPay = 0;
@@ -512,7 +514,7 @@
       let sumBase = 0, sumPaidLeave = 0, sumUnpaidLeave = 0, sumBonus = 0, sumDeduct = 0, sumNet = 0;
 
       state.employees.forEach((emp, idx) => {
-        const c = calcEmployee(emp, stdDays);
+        const c = calcEmployee(emp, daysInMonth, stdDays);
         sumBase += c.base;
         sumPaidLeave += c.paidLeave;
         sumUnpaidLeave += c.unpaidLeave;
@@ -544,16 +546,14 @@
             </select>
           </td>
           <td class="py-2 px-2">
-            <input type="text" inputmode="decimal" value="${emp.workDays !== '' && emp.workDays !== undefined ? formatNum(emp.workDays) : ''}" placeholder="${stdDays}"
-              ${emp.mode === 'fixed' ? 'disabled' : ''}
-              onchange="updateDecimalField(${idx}, 'workDays', this.value)"
-              class="table-input text-center font-semibold ${emp.mode === 'fixed' ? 'text-slate-400 cursor-not-allowed' : 'text-blue-700'}" />
-          </td>
-          <td class="py-2 px-2">
             <input type="text" inputmode="decimal" value="${emp.paidLeave ? formatNum(emp.paidLeave) : ''}" placeholder="0"
+              ${emp.mode === 'fixed' ? 'disabled' : ''}
               onfocus="this.value = state.employees[${idx}].paidLeave || ''"
               onblur="updateDecimalField(${idx}, 'paidLeave', this.value)"
-              class="table-input text-center text-amber-700 font-medium" />
+              class="table-input text-center font-medium ${emp.mode === 'fixed' ? 'text-slate-400 cursor-not-allowed' : 'text-amber-700'}" />
+          </td>
+          <td class="py-2 px-2.5 text-center font-bold bg-blue-50/40 ${emp.mode === 'fixed' ? 'text-slate-400' : 'text-blue-700'}">
+            ${emp.mode === 'fixed' ? '-' : formatNum(c.days)}
           </td>
           <td class="py-2 px-2 bg-rose-50/40">
             <input type="text" inputmode="decimal" value="${emp.unpaidLeave ? formatNum(emp.unpaidLeave) : ''}" placeholder="0"
@@ -597,8 +597,8 @@
           <td class="py-3 px-3 sticky-name-col bg-slate-100">TỔNG NV (${state.employees.length})</td>
           <td class="py-3 px-2.5 text-right">${formatNum(sumBase)}</td>
           <td class="py-3 px-2.5"></td>
-          <td class="py-3 px-2.5"></td>
           <td class="py-3 px-2.5 text-center text-amber-700">${formatNum(sumPaidLeave)}</td>
+          <td class="py-3 px-2.5"></td>
           <td class="py-3 px-2.5 text-center text-rose-700">${formatNum(sumUnpaidLeave)}</td>
           <td class="py-3 px-2.5 text-right text-emerald-700">${formatNum(sumBonus)}</td>
           <td class="py-3 px-2.5 text-right text-rose-600">${formatNum(sumDeduct)}</td>
@@ -663,12 +663,10 @@
 
     // --- Thao tác dữ liệu nhân viên ---
     function addEmployee() {
-      const stdDays = getStandardWorkdays(state.month, state.year);
       state.employees.push({
         name: '',
         baseSalary: 0,
         mode: 'workday',
-        workDays: stdDays,
         paidLeave: 0,
         unpaidLeave: 0,
         bonus: 0,
@@ -730,7 +728,7 @@
       renderAll();
     }
 
-    // --- Nhập Excel thông minh ---
+    // --- Nhập Excel: CHỈ lấy STT & Tên nhân viên ---
     document.getElementById('excelFileInput').addEventListener('change', function (e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -739,10 +737,10 @@
         try {
           const data = new Uint8Array(evt.target.result);
           const workbook = XLSX.read(data, { type: 'array' });
-          const detectedTables = extractAllPayrollTables(workbook);
+          const detectedTables = extractNameListsFromExcel(workbook);
 
           if (detectedTables.length === 0) {
-            showToast('Không tìm thấy bảng lương hợp lệ trong file Excel.');
+            showToast('Không tìm thấy cột Tên nhân viên trong file Excel.');
           } else if (detectedTables.length === 1) {
             applyImportedTable(detectedTables[0]);
           } else {
@@ -768,7 +766,7 @@
         .trim();
     }
 
-    function extractAllPayrollTables(workbook) {
+    function extractNameListsFromExcel(workbook) {
       const tables = [];
 
       workbook.SheetNames.forEach((sheetName) => {
@@ -781,21 +779,6 @@
           for (let c = 0; c < row.length; c++) {
             const h = normalizeHeader(row[c]);
             if (h === 'ten' || h === 'ho ten' || h === 'ho va ten' || h === 'nhan vien' || h === 'ten nhan vien') {
-              const colMap = { name: c, base: -1, days: -1, paidLeave: -1, unpaidLeave: -1, bonus: -1, deduct: -1, mode: -1 };
-              for (let k = Math.max(0, c - 1); k < Math.min(row.length, c + 12); k++) {
-                const kh = normalizeHeader(row[k]);
-                if (!kh) continue;
-                if (colMap.base === -1 && (kh.includes('luong co ban') || kh === 'luong' || kh.includes('muc luong') || kh.includes('luong cb'))) colMap.base = k;
-                else if (colMap.days === -1 && (kh.includes('ngay cong') || kh === 'cong' || kh.includes('so cong') || kh.includes('so ngay'))) colMap.days = k;
-                else if (colMap.unpaidLeave === -1 && (kh.includes('khong phep') || kh.includes('k phep') || kh.includes('k.phep') || kh === 'kp')) colMap.unpaidLeave = k;
-                else if (colMap.paidLeave === -1 && (kh.includes('nghi phep') || kh.includes('co phep') || kh === 'phep')) colMap.paidLeave = k;
-                else if (colMap.bonus === -1 && (kh.includes('phu cap') || kh.includes('thuong') || kh.includes('them'))) colMap.bonus = k;
-                else if (colMap.deduct === -1 && (kh.includes('tam ung') || kh.includes('ung') || kh.includes('tru') || kh.includes('phat'))) colMap.deduct = k;
-                else if (colMap.mode === -1 && (kh.includes('che do') || kh.includes('hinh thuc') || kh.includes('loai'))) colMap.mode = k;
-              }
-
-              if (colMap.base === -1 && colMap.days === -1) continue;
-
               let titleText = sheetName;
               let detectedMonth = null;
               let detectedYear = null;
@@ -818,7 +801,7 @@
               let emptyStreak = 0;
               for (let rr = r + 1; rr < rows.length; rr++) {
                 const dataRow = rows[rr] || [];
-                const rawName = String(dataRow[colMap.name] || '').trim();
+                const rawName = String(dataRow[c] || '').trim();
                 const normName = normalizeHeader(rawName);
 
                 if (!rawName) {
@@ -831,29 +814,15 @@
                 }
                 emptyStreak = 0;
 
-                const baseVal = colMap.base !== -1 ? parseVNNumber(dataRow[colMap.base]) : 0;
-                const rawDays = colMap.days !== -1 ? String(dataRow[colMap.days] || '').trim() : '';
-                const normDays = normalizeHeader(rawDays);
-                const rawMode = colMap.mode !== -1 ? normalizeHeader(dataRow[colMap.mode]) : '';
-
-                const isFixed = rawMode.includes('co dinh') || normDays.includes('co dinh') || normDays === 'cd';
-                const daysVal = isFixed ? 0 : parseVNNumber(rawDays);
-                const paidLeaveVal = colMap.paidLeave !== -1 ? parseVNNumber(dataRow[colMap.paidLeave]) : 0;
-                const unpaidLeaveVal = colMap.unpaidLeave !== -1 ? parseVNNumber(dataRow[colMap.unpaidLeave]) : 0;
-                const bonusVal = colMap.bonus !== -1 ? parseVNNumber(dataRow[colMap.bonus]) : 0;
-                const deductVal = colMap.deduct !== -1 ? parseVNNumber(dataRow[colMap.deduct]) : 0;
-
-                if (baseVal === 0 && daysVal === 0 && bonusVal === 0 && !isFixed) continue;
-
+                // Chỉ lấy tên, các thông số khác đặt mặc định về 0
                 emps.push({
                   name: rawName,
-                  baseSalary: baseVal,
-                  mode: isFixed ? 'fixed' : 'workday',
-                  workDays: daysVal,
-                  paidLeave: paidLeaveVal,
-                  unpaidLeave: unpaidLeaveVal,
-                  bonus: bonusVal,
-                  deduct: deductVal
+                  baseSalary: 0,
+                  mode: 'workday',
+                  paidLeave: 0,
+                  unpaidLeave: 0,
+                  bonus: 0,
+                  deduct: 0
                 });
               }
 
@@ -900,12 +869,10 @@
     }
 
     function applyImportedTable(tbl) {
-      if (tbl.month) state.month = tbl.month;
-      if (tbl.year) state.year = tbl.year;
       state.employees = tbl.employees;
       saveDraft();
       renderAll();
-      showToast(`Đã nhập thành công ${tbl.employees.length} nhân viên!`);
+      showToast(`Đã nhập STT & Tên của ${tbl.employees.length} nhân viên!`);
     }
 
     // --- Modal Kiểm tra trước khi xuất ---
@@ -925,7 +892,7 @@
       let sumUnpaid = 0;
       let missingName = 0;
       state.employees.forEach((emp) => {
-        const c = calcEmployee(emp, stdDays);
+        const c = calcEmployee(emp, daysInMonth, stdDays);
         sumNet += c.net;
         sumUnpaid += c.unpaidLeave;
         if (!String(emp.name || '').trim()) missingName++;
@@ -936,7 +903,7 @@
 
       const list = document.getElementById('preExportChecklist');
       list.innerHTML = `
-        <li class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span> Kỳ lương: <strong>Tháng ${state.month}/${state.year}</strong> (${daysInMonth} ngày → <strong>${stdDays} công chuẩn</strong>)</li>
+        <li class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span> Kỳ lương: <strong>Tháng ${state.month}/${state.year}</strong> (${daysInMonth} ngày → chia <strong>${stdDays}</strong>)</li>
         <li class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span> Số lượng nhân viên: <strong>${state.employees.length} người</strong> ${missingName > 0 ? `<span class="text-amber-600">(${missingName} dòng chưa nhập tên)</span>` : ''}</li>
         ${sumUnpaid > 0 ? `<li class="flex items-center gap-2"><span class="text-rose-600 font-bold">✓</span> Nghỉ không phép: <strong class="text-rose-600">${formatNum(sumUnpaid)} ngày (-${formatNum(sumUnpaid)} triệu)</strong></li>` : ''}
         ${state.adjustments.length > 0 ? `<li class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span> Ghi chú +/- (${state.adjustments.length} dòng): <strong>${formatSignedNum(adjTotal)} triệu</strong></li>` : ''}
@@ -961,7 +928,7 @@
       else if (type === 'png') await exportPNG();
     });
 
-    // --- Xuất Excel (ExcelJS: Đóng khung, bật lưới ô, đủ Nghỉ phép / K.phép -1tr + dòng +/-) ---
+    // --- Xuất Excel (ExcelJS: Đóng khung, bật lưới ô, Ngày công = $D$2 - Nghỉ phép) ---
     async function exportExcel() {
       try {
         showToast('Đang tạo file Excel...');
@@ -987,7 +954,7 @@
         ws.getCell('B2').numFmt = 'mm/yyyy';
         ws.getCell('C2').value = 'Số ngày tháng:';
         ws.getCell('D2').value = { formula: 'DAY(EOMONTH($B$2,0))', result: daysInMonth };
-        ws.getCell('E2').value = 'Công chuẩn (-2):';
+        ws.getCell('E2').value = 'Chia công (-2):';
         ws.getCell('F2').value = { formula: 'D2-2', result: stdDays };
 
         ['A2', 'C2', 'E2'].forEach((addr) => {
@@ -1000,7 +967,7 @@
         });
         ws.getRow(2).height = 22;
 
-        const headers = ['STT', 'Họ và tên', 'Lương CB (tr)', 'Chế độ', 'Ngày công', 'Nghỉ phép', 'K.phép (-1tr)', 'Phụ cấp (tr)', 'Tạm ứng (tr)', 'Thực lãnh (tr)'];
+        const headers = ['STT', 'Họ và tên', 'Lương CB (tr)', 'Chế độ', 'Nghỉ phép', 'Ngày công', 'K.phép (-1tr)', 'Phụ cấp (tr)', 'Tạm ứng (tr)', 'Thực lãnh (tr)'];
         if (!hideFormula) headers.push('Cách tính');
 
         const headerRow = ws.getRow(4);
@@ -1026,7 +993,7 @@
 
         state.employees.forEach((emp, idx) => {
           const r = startRow + idx;
-          const c = calcEmployee(emp, stdDays);
+          const c = calcEmployee(emp, daysInMonth, stdDays);
           sumBase += c.base;
           sumPaidLeave += c.paidLeave;
           sumUnpaidLeave += c.unpaidLeave;
@@ -1034,18 +1001,22 @@
           sumDeduct += c.deduct;
           sumNet += c.net;
 
-          // C: Lương CB, E: Ngày công, G: Không phép (-1tr/ngày), H: Phụ cấp, I: Tạm ứng
+          // C: Lương CB, E: Nghỉ phép, F: Ngày công (=$D$2-E), G: Không phép (-1tr), H: Phụ cấp, I: Tạm ứng
+          const workDaysCell = emp.mode === 'fixed'
+            ? ''
+            : { formula: `$D$2-E${r}`, result: c.days };
+
           const netFormula = emp.mode === 'fixed'
             ? `C${r}+H${r}-I${r}-G${r}*1`
-            : `ROUNDUP((C${r}/$F$2)*E${r},2)+H${r}-I${r}-G${r}*1`;
+            : `ROUNDUP((C${r}/$F$2)*F${r},2)+H${r}-I${r}-G${r}*1`;
 
           const rowVals = [
             idx + 1,
             emp.name || '',
             c.base,
             emp.mode === 'fixed' ? 'Cố định' : 'Theo công',
-            emp.mode === 'fixed' ? '' : c.days,
-            c.paidLeave,
+            emp.mode === 'fixed' ? '' : c.paidLeave,
+            workDaysCell,
             c.unpaidLeave,
             c.bonus,
             c.deduct,
@@ -1062,8 +1033,8 @@
             cell.font = {
               name: 'Arial',
               size: 10,
-              bold: colNumber === 10 || (colNumber === 7 && c.unpaidLeave > 0),
-              color: colNumber === 7 && c.unpaidLeave > 0 ? { argb: 'FFBE123C' } : { argb: 'FF0F172A' }
+              bold: colNumber === 6 || colNumber === 10 || (colNumber === 7 && c.unpaidLeave > 0),
+              color: colNumber === 7 && c.unpaidLeave > 0 ? { argb: 'FFBE123C' } : (colNumber === 6 ? { argb: 'FF1D4ED8' } : { argb: 'FF0F172A' })
             };
             cell.border = thinBorder;
             if (idx % 2 === 1) {
@@ -1090,8 +1061,8 @@
           hasAdj ? `TỔNG LƯƠNG NV (${state.employees.length} NV)` : `TỔNG CỘNG (${state.employees.length} NV)`,
           { formula: `SUM(C${startRow}:C${lastDataRow})`, result: Math.round(sumBase * 100) / 100 },
           '',
+          { formula: `SUM(E${startRow}:E${lastDataRow})`, result: Math.round(sumPaidLeave * 100) / 100 },
           '',
-          { formula: `SUM(F${startRow}:F${lastDataRow})`, result: Math.round(sumPaidLeave * 100) / 100 },
           { formula: `SUM(G${startRow}:G${lastDataRow})`, result: Math.round(sumUnpaidLeave * 100) / 100 },
           { formula: `SUM(H${startRow}:H${lastDataRow})`, result: Math.round(sumBonus * 100) / 100 },
           { formula: `SUM(I${startRow}:I${lastDataRow})`, result: Math.round(sumDeduct * 100) / 100 },
@@ -1115,7 +1086,7 @@
           };
           if (colNumber === 2) {
             cell.alignment = { horizontal: 'left', vertical: 'middle' };
-          } else if (colNumber === 6 || colNumber === 7) {
+          } else if (colNumber === 5 || colNumber === 7) {
             cell.alignment = { horizontal: 'center', vertical: 'middle' };
             cell.numFmt = '#,##0.##';
           } else if ([3, 8, 9, 10].includes(colNumber)) {
@@ -1124,7 +1095,6 @@
           }
         });
 
-        // Thêm các dòng ghi chú +/- vào tổng lương nếu có
         if (hasAdj) {
           let curRow = totalRowIdx;
           state.adjustments.forEach((adj) => {
@@ -1193,7 +1163,7 @@
         const buffer = await wb.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const filename = `Bang_Luong_T${String(state.month).padStart(2, '0')}_${state.year}.xlsx`;
-        openExportReadyModal(blob, filename, 'File Excel (.xlsx) đã đóng khung đầy đủ, gồm Nghỉ phép, K.phép (-1tr/ngày), dòng +/- và công thức sống.', false);
+        openExportReadyModal(blob, filename, 'File Excel (.xlsx) đã đóng khung đầy đủ, Ngày công tự trừ Nghỉ phép và công thức sống.', false);
       } catch (err) {
         console.error(err);
         showToast('Có lỗi khi tạo file Excel.');
@@ -1209,7 +1179,7 @@
 
       let sumBase = 0, sumPaidLeave = 0, sumUnpaidLeave = 0, sumBonus = 0, sumDeduct = 0, sumNet = 0;
       const rowsHtml = state.employees.map((emp, idx) => {
-        const c = calcEmployee(emp, stdDays);
+        const c = calcEmployee(emp, daysInMonth, stdDays);
         sumBase += c.base;
         sumPaidLeave += c.paidLeave;
         sumUnpaidLeave += c.unpaidLeave;
@@ -1223,8 +1193,8 @@
             <td style="border:1px solid #cbd5e1;padding:8px;font-weight:600;">${escapeHtml(emp.name)}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;">${formatNum(c.base)}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${emp.mode === 'fixed' ? 'Cố định' : 'Theo công'}</td>
-            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:600;">${emp.mode === 'fixed' ? '-' : formatNum(c.days)}</td>
-            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#b45309;">${c.paidLeave ? formatNum(c.paidLeave) : '-'}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#b45309;">${emp.mode === 'fixed' ? '-' : (c.paidLeave ? formatNum(c.paidLeave) : '-')}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#1d4ed8;">${emp.mode === 'fixed' ? '-' : formatNum(c.days)}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#be123c;">${c.unpaidLeave ? formatNum(c.unpaidLeave) : '-'}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;color:#047857;">${c.bonus ? formatNum(c.bonus) : '-'}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;color:#be123c;">${c.deduct ? formatNum(c.deduct) : '-'}</td>
@@ -1260,7 +1230,7 @@
           <div style="text-align:center;margin-bottom:16px;">
             <h2 style="font-size:22px;font-weight:800;margin:0;color:#0f172a;">BẢNG TÍNH LƯƠNG THÁNG ${String(state.month).padStart(2, '0')}/${state.year}</h2>
             <p style="font-size:13px;color:#475569;margin:6px 0 0 0;">
-              Đơn vị: <strong>Triệu đồng</strong> &nbsp;|&nbsp; Số ngày tháng: <strong>${daysInMonth}</strong> &nbsp;|&nbsp; Công chuẩn: <strong>${stdDays}</strong> &nbsp;|&nbsp; K.phép: <strong>-1tr/ngày</strong>
+              Đơn vị: <strong>Triệu đồng</strong> &nbsp;|&nbsp; Số ngày tháng: <strong>${daysInMonth}</strong> &nbsp;|&nbsp; Chia công: <strong>${stdDays}</strong> &nbsp;|&nbsp; K.phép: <strong>-1tr/ngày</strong>
             </p>
           </div>
           <table style="width:100%;border-collapse:collapse;font-size:13px;">
@@ -1270,8 +1240,8 @@
                 <th style="border:1px solid #1e293b;padding:10px 8px;text-align:left;">Họ và tên</th>
                 <th style="border:1px solid #1e293b;padding:10px 8px;text-align:right;">Lương CB</th>
                 <th style="border:1px solid #1e293b;padding:10px 6px;">Chế độ</th>
-                <th style="border:1px solid #1e293b;padding:10px 6px;">Ngày công</th>
                 <th style="border:1px solid #1e293b;padding:10px 6px;">Nghỉ phép</th>
+                <th style="border:1px solid #1e293b;padding:10px 6px;">Ngày công</th>
                 <th style="border:1px solid #1e293b;padding:10px 6px;">K.phép (-1tr)</th>
                 <th style="border:1px solid #1e293b;padding:10px 8px;text-align:right;">Phụ cấp</th>
                 <th style="border:1px solid #1e293b;padding:10px 8px;text-align:right;">Tạm ứng</th>
@@ -1286,8 +1256,8 @@
                 <td style="border:1px solid #94a3b8;padding:10px 8px;">${hasAdj ? 'TỔNG LƯƠNG NHÂN VIÊN' : 'TỔNG CỘNG (triệu)'}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;">${formatNum(sumBase)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 6px;"></td>
-                <td style="border:1px solid #94a3b8;padding:10px 6px;"></td>
                 <td style="border:1px solid #94a3b8;padding:10px 6px;text-align:center;color:#b45309;">${formatNum(sumPaidLeave)}</td>
+                <td style="border:1px solid #94a3b8;padding:10px 6px;"></td>
                 <td style="border:1px solid #94a3b8;padding:10px 6px;text-align:center;color:#be123c;">${formatNum(sumUnpaidLeave)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;color:#047857;">${formatNum(sumBonus)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;color:#be123c;">${formatNum(sumDeduct)}</td>
