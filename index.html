@@ -286,6 +286,14 @@
           </div>
         </div>
 
+        <div id="impMergeWrap" class="hidden">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Cách nhập vào bảng đang có dữ liệu</label>
+          <select id="impImportMode" class="w-full rounded-lg border border-blue-200 px-3 py-2 bg-blue-50 text-blue-900 text-sm font-medium focus:border-blue-500 focus:outline-none">
+            <option value="replace">Thay thế toàn bộ bảng hiện tại</option>
+            <option value="merge">Cập nhật vào bảng hiện tại (ghép theo Họ tên / STT, giữ nguyên cột khác)</option>
+          </select>
+        </div>
+
         <div class="space-y-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 sm:p-4">
           <div class="text-xs font-semibold text-slate-500 uppercase">Chọn các cột muốn nhập & ghép cột tương ứng</div>
 
@@ -1135,7 +1143,12 @@
         if (baseCol === -1 && (h === 'luong' || h === 'muc luong' || h === 'lcb' || h.includes('luong cb') || h.includes('luong co ban') || h.includes('luong chinh'))) {
           baseCol = idx;
         }
-        if (deductCol === -1 && (h === 'ung' || h.includes('tam ung') || h.includes('ung luong') || h.includes('tru ung'))) {
+        if (deductCol === -1 && (
+          h === 'ung' || h === 't.ung' || h === 't ung' || h === 'tu' ||
+          h.includes('tam ung') || h.includes('ung luong') || h.includes('tru ung') ||
+          h.includes('t.ung') || h.includes('ung truoc') || h.includes('ung tien') ||
+          h.includes('da ung') || h.includes('khau tru')
+        )) {
           deductCol = idx;
         }
       });
@@ -1154,7 +1167,7 @@
 
       const headerSel = document.getElementById('importHeaderRowSelect');
       headerSel.innerHTML = '';
-      const maxHeaderRow = Math.min(tbl.rows.length - 1, Math.max(24, tbl.headerRowIdx + 5));
+      const maxHeaderRow = Math.min(tbl.rows.length - 1, Math.max(40, tbl.headerRowIdx + 5));
       for (let r = 0; r <= maxHeaderRow; r++) {
         const row = tbl.rows[r] || [];
         const previewCells = row.map((v) => String(v ?? '').trim()).filter(Boolean).slice(0, 4);
@@ -1168,6 +1181,18 @@
       headerSel.value = String(tbl.headerRowIdx);
 
       document.getElementById('impUnitMode').value = 'million';
+
+      const mergeWrap = document.getElementById('impMergeWrap');
+      const importModeSel = document.getElementById('impImportMode');
+      if (state.employees.length > 0) {
+        mergeWrap.classList.remove('hidden');
+        const det = detectImportColumns(tbl.rows[tbl.headerRowIdx] || [], tbl.defaultNameCol);
+        importModeSel.value = (det.deductCol >= 0 && det.baseCol === -1) ? 'merge' : 'replace';
+      } else {
+        mergeWrap.classList.add('hidden');
+        importModeSel.value = 'replace';
+      }
+
       populateImportColumnSelectors(tbl.headerRowIdx);
       document.getElementById('importColumnModal').classList.remove('hidden');
     }
@@ -1177,8 +1202,9 @@
       if (!tbl) return;
       const rows = tbl.rows;
       const headerRow = rows[headerRowIdx] || [];
+      const upperRow = headerRowIdx > 0 ? (rows[headerRowIdx - 1] || []) : [];
 
-      let maxCols = headerRow.length;
+      let maxCols = Math.max(headerRow.length, upperRow.length);
       for (let r = headerRowIdx + 1; r < Math.min(rows.length, headerRowIdx + 25); r++) {
         maxCols = Math.max(maxCols, (rows[r] || []).length);
       }
@@ -1204,7 +1230,7 @@
         sel.appendChild(noneOpt);
 
         for (let c = 0; c < maxCols; c++) {
-          const headerText = String(headerRow[c] ?? '').trim();
+          const headerText = String(headerRow[c] ?? '').trim() || String(upperRow[c] ?? '').trim();
           const colLetter = colNumToLetter(c + 1);
           const opt = document.createElement('option');
           opt.value = String(c);
@@ -1238,6 +1264,7 @@
       return {
         headerRowIdx: parseInt(document.getElementById('importHeaderRowSelect').value, 10) || 0,
         unitMode: document.getElementById('impUnitMode').value || 'million',
+        importMode: document.getElementById('impImportMode').value || 'replace',
         useStt: document.getElementById('impChkStt').checked,
         sttCol: parseInt(document.getElementById('impColStt').value, 10),
         useName: document.getElementById('impChkName').checked,
@@ -1300,7 +1327,7 @@
         const sttVal = useSttCol ? String(dataRow[cfg.sttCol] ?? '').trim() : '';
         const nameVal = useNameCol ? String(dataRow[cfg.nameCol] ?? '').trim() : '';
         const baseVal = useBaseCol ? Math.round((parseVNNumber(dataRow[cfg.baseCol]) / divisor) * 10000) / 10000 : 0;
-        const deductVal = useDeductCol ? Math.round((parseVNNumber(dataRow[cfg.deductCol]) / divisor) * 10000) / 10000 : 0;
+        const deductVal = useDeductCol ? Math.round((Math.abs(parseVNNumber(dataRow[cfg.deductCol])) / divisor) * 10000) / 10000 : 0;
 
         emps.push({
           stt: sttVal,
@@ -1358,14 +1385,54 @@
       if (cfg.useDeduct && cfg.deductCol >= 0) importedCols.push('Tạm ứng');
 
       closeModal('importColumnModal');
-      applyImportedEmployees(emps, importedCols);
+      applyImportedEmployees(emps, importedCols, cfg);
     }
 
-    function applyImportedEmployees(employees, importedCols) {
+    function applyImportedEmployees(employees, importedCols, cfg) {
+      const colSummary = importedCols && importedCols.length > 0 ? ` (${importedCols.join(', ')})` : '';
+      if (cfg && cfg.importMode === 'merge' && state.employees.length > 0) {
+        const useStt = cfg.useStt && cfg.sttCol >= 0;
+        const useName = cfg.useName && cfg.nameCol >= 0;
+        const useBase = cfg.useBase && cfg.baseCol >= 0;
+        const useDeduct = cfg.useDeduct && cfg.deductCol >= 0;
+
+        let updatedCount = 0;
+        let addedCount = 0;
+
+        employees.forEach((imp, idx) => {
+          let targetIdx = -1;
+          if (useName && imp.name) {
+            const normImpName = normalizeHeader(imp.name);
+            targetIdx = state.employees.findIndex((e) => normalizeHeader(e.name) === normImpName);
+          } else if (useStt && imp.stt) {
+            const normImpStt = normalizeHeader(imp.stt);
+            targetIdx = state.employees.findIndex((e, i) => normalizeHeader(getEmpStt(e, i)) === normImpStt);
+          } else if (idx < state.employees.length) {
+            targetIdx = idx;
+          }
+
+          if (targetIdx >= 0) {
+            const target = state.employees[targetIdx];
+            if (useStt) target.stt = imp.stt;
+            if (useName && imp.name) target.name = imp.name;
+            if (useBase) target.baseSalary = imp.baseSalary;
+            if (useDeduct) target.deduct = imp.deduct;
+            updatedCount++;
+          } else if (imp.name) {
+            state.employees.push(imp);
+            addedCount++;
+          }
+        });
+
+        saveDraft();
+        renderAll();
+        showToast(`Đã cập nhật ${updatedCount} dòng${addedCount ? `, thêm ${addedCount} NV mới` : ''}${colSummary}!`);
+        return;
+      }
+
       state.employees = employees;
       saveDraft();
       renderAll();
-      const colSummary = importedCols && importedCols.length > 0 ? ` (${importedCols.join(', ')})` : '';
       showToast(`Đã nhập ${employees.length} nhân viên${colSummary}!`);
     }
 
