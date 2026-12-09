@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tool Tính Công & Bảng Lương Tự Động</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              DEFAULT: '#1F3864',
+              dark: '#16294A',
+              light: '#2C4D87',
+            },
+            bgsoft: '#F4F6F9',
+            inputbg: '#FFFDF0',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- SheetJS (xlsx) CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- html2canvas CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- jsPDF CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F4F6F9;
+      color: #1E293B;
+    }
+    /* Custom scrollbar for table */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #E2E8F0;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94A3B8;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748B;
+    }
+    /* Hide number input spin buttons for cleaner spreadsheet feel */
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type='number'] {
+      -moz-appearance: textfield;
+    }
+    /* Smooth cell focus */
+    .cell-input:focus {
+      outline: none;
+      box-shadow: inset 0 0 0 2px #1F3864;
+      background-color: #FFFFFF;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="bg-navy text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Tool Tính Công & Bảng Lương Tự Động</h1>
+          <p class="text-xs sm:text-sm text-blue-200">Tự động tính ngày công (28/29/30/31) • Xuất Excel, PDF & Ảnh nét cao</p>
+        </div>
+      </div>
+
+      <!-- Month / Year Selector -->
+      <div class="flex flex-wrap items-center gap-2 bg-white/10 p-2 rounded-xl border border-white/15">
+        <span class="text-xs font-medium text-blue-100 px-2">Kỳ lương:</span>
+        <select id="monthSelect" class="bg-white text-slate-800 text-sm font-semibold rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-300 cursor-pointer">
+          <!-- Populated by JS -->
+        </select>
+        <select id="yearSelect" class="bg-white text-slate-800 text-sm font-semibold rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-300 cursor-pointer">
+          <!-- Populated by JS -->
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Kỳ lương</p>
+        <p id="kpiPeriod" class="text-xl sm:text-2xl font-bold text-navy mt-1">Tháng 12/2026</p>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Số ngày trong tháng</p>
+        <p class="text-xl sm:text-2xl font-bold text-slate-800 mt-1"><span id="kpiDaysInMonth">31</span> <span class="text-sm font-normal text-slate-500">ngày</span></p>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Công chuẩn (Ngày - 2)</p>
+        <p class="text-xl sm:text-2xl font-bold text-indigo-600 mt-1"><span id="kpiStandardDays">29</span> <span class="text-sm font-normal text-slate-500">công</span></p>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Tổng nhân viên</p>
+        <p class="text-xl sm:text-2xl font-bold text-slate-800 mt-1"><span id="kpiEmployees">18</span> <span class="text-sm font-normal text-slate-500">người</span></p>
+      </div>
+      <div class="col-span-2 sm:col-span-1 bg-navy text-white rounded-xl p-4 shadow-sm">
+        <p class="text-xs font-medium text-blue-200 uppercase tracking-wider">Tổng thực lãnh</p>
+        <p class="text-xl sm:text-2xl font-extrabold mt-1"><span id="kpiTotalPayout">0.0</span> <span class="text-sm font-normal text-blue-200">triệu</span></p>
+      </div>
+    </section>
+
+    <!-- Action Bar: Import Excel & Export Buttons -->
+    <section class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <!-- Left: Import Excel Zone -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div id="dropZone" class="relative flex items-center gap-2.5 px-4 py-2.5 rounded-xl border-2 border-dashed border-navy/40 bg-blue-50/50 hover:bg-blue-50 hover:border-navy transition cursor-pointer">
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+          <svg class="w-5 h-5 text-navy shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span class="text-sm font-semibold text-navy">Nhập từ file Excel (.xlsx)</span>
+        </div>
+
+        <button id="btnClearAll" type="button" class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">
+          Xóa trắng bảng
+        </button>
+
+        <span id="uploadedFileBadge" class="hidden items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span id="uploadedFileName">file.xlsx</span>
+        </span>
+      </div>
+
+      <!-- Right: Export Buttons -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button onclick="openExportModal('excel')" type="button" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          Xuất Excel
+        </button>
+        <button onclick="openExportModal('pdf')" type="button" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+          Xuất PDF
+        </button>
+        <button onclick="openExportModal('image')" type="button" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-navy hover:bg-navy-dark shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          Xuất Ảnh nét cao
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Payroll Table Card -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50/70">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-bold text-navy">Bảng Tính Lương Chi Tiết</h2>
+          <span class="text-xs text-slate-500 hidden sm:inline">(Ô nền vàng nhạt có thể sửa trực tiếp • Nhấn Tab/Enter để nhảy ô)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnClearInputs" type="button" class="text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-lg transition">
+            Xóa trắng Nghỉ / Ứng / Ghi chú
+          </button>
+          <button id="btnAddRow" type="button" class="flex items-center gap-1 text-xs font-semibold text-white bg-navy hover:bg-navy-dark px-3 py-1.5 rounded-lg transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Thêm nhân viên
+          </button>
+        </div>
+      </div>
+
+      <!-- Responsive Table Wrapper -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm border-collapse min-w-[960px]">
+          <thead>
+            <tr class="bg-navy text-white text-xs uppercase tracking-wider">
+              <th class="py-3 px-2 border border-navy-light text-center w-12">STT</th>
+              <th class="py-3 px-3 border border-navy-light text-left min-w-[140px]">Tên nhân viên</th>
+              <th class="py-3 px-2 border border-navy-light text-center w-28">Cách tính</th>
+              <th class="py-3 px-2 border border-navy-light text-right w-24">Lương (tr)</th>
+              <th class="py-3 px-2 border border-navy-light text-right w-24">Nghỉ phép</th>
+              <th class="py-3 px-2 border border-navy-light text-right w-28">K.phép (-1tr)</th>
+              <th class="py-3 px-2 border border-navy-light text-right w-20">Công</th>
+              <th class="py-3 px-2 border border-navy-light text-right w-28">Lương/Công</th>
+              <th class="py-3 px-2 border border-navy-light text-right w-24">Ứng (tr)</th>
+              <th class="py-3 px-2 border border-navy-light text-right w-28">Ghi chú (+/-)</th>
+              <th class="py-3 px-3 border border-navy-light text-right w-28 bg-navy-dark">Lãnh (tr)</th>
+              <th class="py-3 px-2 border border-navy-light text-center w-12">Xóa</th>
+            </tr>
+          </thead>
+          <tbody id="payrollTbody" class="divide-y divide-slate-200">
+            <!-- Rendered by JS -->
+          </tbody>
+          <tfoot>
+            <!-- Footer Extra Note Row -->
+            <tr class="bg-slate-50">
+              <td class="py-2.5 px-2 border border-slate-200 text-center text-xs font-semibold text-slate-400">Ghi chú</td>
+              <td colspan="8" class="p-0 border border-slate-200">
+                <input id="footerNoteText" type="text" value="" placeholder="Nhập ghi chú phụ cuối bảng (nếu có)..." class="w-full h-full px-3 py-2.5 bg-inputbg text-sm text-slate-700 cell-input" />
+              </td>
+              <td class="p-0 border border-slate-200">
+                <input id="footerNoteAmount" type="number" step="0.1" value="" placeholder="+/- tiền" class="w-full h-full px-2 py-2.5 bg-inputbg text-sm text-right text-slate-700 cell-input" />
+              </td>
+              <td id="footerNoteDisplay" class="py-2.5 px-3 border border-slate-200 text-right font-semibold text-slate-600">0.0</td>
+              <td class="py-2.5 px-2 border border-slate-200"></td>
+            </tr>
+            <!-- Grand Total Row -->
+            <tr class="bg-blue-50/80 font-bold text-navy">
+              <td colspan="3" class="py-3.5 px-3 border border-slate-300 text-right uppercase text-xs tracking-wider">Tổng cộng</td>
+              <td id="totalBaseSalary" class="py-3.5 px-2 border border-slate-300 text-right">0.0</td>
+              <td id="totalLeave" class="py-3.5 px-2 border border-slate-300 text-right">0</td>
+              <td id="totalUnpaid" class="py-3.5 px-2 border border-slate-300 text-right">0</td>
+              <td class="py-3.5 px-2 border border-slate-300 text-center text-slate-400">—</td>
+              <td id="totalWage" class="py-3.5 px-2 border border-slate-300 text-right">0.0</td>
+              <td id="totalAdvance" class="py-3.5 px-2 border border-slate-300 text-right">0.0</td>
+              <td id="totalNoteAdj" class="py-3.5 px-2 border border-slate-300 text-right">0.0</td>
+              <td id="totalPayout" class="py-3.5 px-3 border border-slate-300 text-right text-base text-navy bg-blue-100/70">0.0</td>
+              <td class="py-3.5 px-2 border border-slate-300"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- Formula Info Footer -->
+    <section class="text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2 pb-4">
+      <div>
+        <span class="font-semibold text-slate-700">Công thức chuẩn:</span>
+        Công = Số ngày trong tháng - Nghỉ phép • Lương/Công (Theo công) = ROUNDUP((Lương / Công chuẩn) × Công, 1) - (1 × K.phép) • Lãnh = Lương/Công - Ứng + Ghi chú (+/-).
+      </div>
+      <div>Đơn vị tính: Triệu đồng (tr)</div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL 1: IMPORT EXCEL OPTIONS ==================== -->
+  <div id="importModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="bg-navy text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="font-bold text-base">Nhập dữ liệu từ Excel</h3>
+        <button onclick="closeImportModal()" class="text-blue-200 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="text-sm text-slate-600">
+          Đã đọc file: <span id="importModalFileName" class="font-semibold text-navy"></span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Chọn Sheet nguồn</label>
+          <select id="importSheetSelect" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-navy"></select>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-600 uppercase">Chế độ nhập dữ liệu</label>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="importMode" value="newMonth" checked class="mt-0.5 accent-navy" />
+            <div class="text-sm">
+              <div class="font-semibold text-slate-800">Lập tháng mới (Khuyên dùng)</div>
+              <div class="text-xs text-slate-500">Chỉ lấy danh sách nhân viên & mức lương. Xóa trắng Nghỉ phép, K.phép, Ứng, Ghi chú.</div>
+            </div>
+          </label>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input type="radio" name="importMode" value="keepAll" class="mt-0.5 accent-navy" />
+            <div class="text-sm">
+              <div class="font-semibold text-slate-800">Giữ nguyên toàn bộ số liệu</div>
+              <div class="text-xs text-slate-500">Giữ lại cả Nghỉ phép, Không phép, Ứng và Ghi chú từ bảng cũ.</div>
+            </div>
+          </label>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5">
+        <button onclick="closeImportModal()" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200 transition">Hủy</button>
+        <button onclick="confirmImportExcel()" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-navy hover:bg-navy-dark transition">Nạp dữ liệu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: PRE-EXPORT CHECKLIST ==================== -->
+  <div id="exportModal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden border border-slate-200">
+      <div class="bg-navy text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <h3 class="font-bold text-base">Kiểm tra kỹ các mục trước khi xuất!</h3>
+        </div>
+        <button onclick="closeExportModal()" class="text-blue-200 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- Summary Box -->
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          <div>
+            <div class="text-[11px] text-slate-500 uppercase">Kỳ lương</div>
+            <div id="modalPeriod" class="text-sm font-bold text-navy">12/2026</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-500 uppercase">Số ngày</div>
+            <div id="modalDays" class="text-sm font-bold text-slate-800">31 ngày</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-500 uppercase">Công chuẩn</div>
+            <div id="modalStdDays" class="text-sm font-bold text-indigo-600">29 công</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-500 uppercase">Tổng lãnh</div>
+            <div id="modalTotal" class="text-sm font-bold text-emerald-700">0.0 tr</div>
+          </div>
+        </div>
+
+        <!-- Excel Export Mode (Only shown when exporting Excel AND an original workbook is loaded) -->
+        <div id="excelExportOptionBox" class="hidden bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2">
+          <div class="text-xs font-bold text-emerald-800 uppercase">Tùy chọn lưu file Excel</div>
+          <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input type="radio" name="excelSaveMode" value="append" checked class="accent-emerald-600" />
+            <span>Thêm sheet mới (<strong id="modalNewSheetName">Thang_12_2026</strong>) vào file Excel gốc</span>
+          </label>
+          <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input type="radio" name="excelSaveMode" value="newFile" class="accent-emerald-600" />
+            <span>Xuất thành file Excel mới độc lập</span>
+          </label>
+        </div>
+
+        <!-- Checklist -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-600 uppercase">Danh sách cần xác nhận (5 mục)</span>
+            <button id="btnCheckAll" type="button" onclick="toggleCheckAll()" class="text-xs font-semibold text-navy hover:underline">Chọn tất cả</button>
+          </div>
+          <div class="space-y-2">
+            <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
+              <input type="checkbox" class="export-check w-4 h-4 accent-navy rounded" onchange="updateConfirmExportBtn()" />
+              <span>Đã chọn đúng <strong>Tháng / Năm</strong> tính lương?</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
+              <input type="checkbox" class="export-check w-4 h-4 accent-navy rounded" onchange="updateConfirmExportBtn()" />
+              <span>Đã kiểm tra đủ <strong>Nghỉ phép</strong> và <strong>Không phép (-1tr/ngày)</strong>?</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
+              <input type="checkbox" class="export-check w-4 h-4 accent-navy rounded" onchange="updateConfirmExportBtn()" />
+              <span>Đã nhập đủ tiền <strong>Ứng</strong> và <strong>Ghi chú (+/-)</strong>?</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
+              <input type="checkbox" class="export-check w-4 h-4 accent-navy rounded" onchange="updateConfirmExportBtn()" />
+              <span>Đã kiểm tra đúng nhân viên lương <strong>Cố định</strong> và <strong>Theo công</strong>?</span>
+            </label>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-sm">
+              <input type="checkbox" class="export-check w-4 h-4 accent-navy rounded" onchange="updateConfirmExportBtn()" />
+              <span>Đã đối chiếu lại <strong>Tổng thực lãnh</strong>?</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5">
+        <button onclick="closeExportModal()" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200 transition">Quay lại kiểm tra</button>
+        <button id="btnConfirmExport" onclick="executeExport()" disabled type="button" class="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-navy disabled:bg-slate-300 disabled:cursor-not-allowed hover:bg-navy-dark transition">
+          Xác nhận & Xuất file
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== HIDDEN CLEAN PRINT/EXPORT CONTAINER ==================== -->
+  <!-- Used by html2canvas to generate ultra-crisp PDF and High-Res PNG without action buttons -->
+  <div id="exportRenderWrapper" style="position: fixed; left: -9999px; top: 0; width: 1120px; background: #ffffff; padding: 28px; font-family: 'Inter', sans-serif;">
+    <div id="exportRenderArea" class="bg-white text-slate-900">
+      <!-- Dynamically populated right before rendering -->
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+  <script>
+    // =========================================================================
+    // 1. STATE (MẶC ĐỊNH TRỐNG ĐỂ BẢO MẬT)
+    // =========================================================================
+    let state = {
+      month: new Date().getMonth() + 1,
+      year: new Date().getFullYear(),
+      employees: [],
+      footerNoteText: '',
+      footerNoteAmount: 0,
+      uploadedWorkbook: null,
+      uploadedFileName: '',
+      pendingExportType: null, // 'excel' | 'pdf' | 'image'
+    };
+
+    // =========================================================================
+    // 2. CORE CALCULATION HELPERS
+    // =========================================================================
+    function getDaysInMonth(month, year) {
+      return new Date(year, month, 0).getDate();
+    }
+
+    function getStandardDays(month, year) {
+      return getDaysInMonth(month, year) - 2;
+    }
+
+    function numVal(v) {
+      const n = parseFloat(v);
+      return isNaN(n) ? 0 : n;
+    }
+
+    /**
+     * Exact Excel ROUNDUP((luong / congChuan) * cong, 1) - (1 * kp)
+     */
+    function calculateRow(emp, daysInMonth, stdDays) {
+      const luong = numVal(emp.baseSalary);
+      const nghiPhep = numVal(emp.leave);
+      const kp = numVal(emp.unpaid);
+      const ung = numVal(emp.advance);
+      const ghiChu = numVal(emp.noteAdj);
+
+      const cong = daysInMonth - nghiPhep;
+      let luongCong = 0;
+
+      if (emp.calcType === 'fixed') {
+        luongCong = luong;
+      } else {
+        // Avoid floating point precision artifacts before ceil
+        const raw = (luong / stdDays) * cong;
+        const roundedUp = Math.ceil(Math.round(raw * 1e9) / 1e8) / 10;
+        luongCong = Math.round((roundedUp - kp) * 10) / 10;
+      }
+
+      const lanh = Math.round((luongCong - ung + ghiChu) * 10) / 10;
+      return { cong, luongCong, lanh };
+    }
+
+    function fmtNum(n, decimals = 1) {
+      const val = numVal(n);
+      if (decimals === 0) return Number.isInteger(val) ? String(val) : val.toFixed(1);
+      return val.toFixed(decimals);
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    // =========================================================================
+    // 3. TOAST NOTIFICATIONS (NO alert/confirm)
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-navy text-white',
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span><button class="opacity-80 hover:opacity-100 font-bold">&times;</button>`;
+      toast.querySelector('button').onclick = () => toast.remove();
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    // =========================================================================
+    // 4. INITIALIZATION & RENDERING
+    // =========================================================================
+    function initSelectors() {
+      const monthSel = document.getElementById('monthSelect');
+      const yearSel = document.getElementById('yearSelect');
+
+      for (let m = 1; m <= 12; m++) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = `Tháng ${m}`;
+        if (m === state.month) opt.selected = true;
+        monthSel.appendChild(opt);
+      }
+
+      for (let y = 2024; y <= 2035; y++) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = `Năm ${y}`;
+        if (y === state.year) opt.selected = true;
+        yearSel.appendChild(opt);
+      }
+
+      monthSel.addEventListener('change', (e) => {
+        state.month = parseInt(e.target.value, 10);
+        renderAll();
+      });
+
+      yearSel.addEventListener('change', (e) => {
+        state.year = parseInt(e.target.value, 10);
+        renderAll();
+      });
+    }
+
+    function renderAll() {
+      const daysInMonth = getDaysInMonth(state.month, state.year);
+      const stdDays = getStandardDays(state.month, state.year);
+
+      // Update KPIs
+      document.getElementById('kpiPeriod').textContent = `Tháng ${pad2(state.month)}/${state.year}`;
+      document.getElementById('kpiDaysInMonth').textContent = daysInMonth;
+      document.getElementById('kpiStandardDays').textContent = stdDays;
+      document.getElementById('kpiEmployees').textContent = state.employees.length;
+
+      // Render Table Body
+      const tbody = document.getElementById('payrollTbody');
+      tbody.innerHTML = '';
+
+      if (state.employees.length === 0) {
+        const emptyTr = document.createElement('tr');
+        emptyTr.innerHTML = `
+          <td colspan="12" class="py-12 px-4 text-center bg-slate-50/50">
+            <div class="max-w-md mx-auto flex flex-col items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-blue-50 text-navy flex items-center justify-center">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <div>
+                <p class="text-base font-bold text-slate-800">Chưa có dữ liệu nhân viên</p>
+                <p class="text-xs text-slate-500 mt-1">Bảng đang để trống để bảo mật. Hãy nhập danh sách từ file Excel trên máy hoặc thêm nhân viên mới.</p>
+              </div>
+              <div class="flex flex-wrap items-center justify-center gap-2.5 mt-1">
+                <button type="button" onclick="document.getElementById('excelFileInput').click()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-navy hover:bg-navy-dark shadow-sm transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                  </svg>
+                  Nhập từ file Excel
+                </button>
+                <button type="button" onclick="addNewEmployeeRow()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-navy bg-white hover:bg-slate-100 border border-slate-300 shadow-sm transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  Thêm nhân viên thủ công
+                </button>
+              </div>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(emptyTr);
+      } else {
+        state.employees.forEach((emp, idx) => {
+          const calc = calculateRow(emp, daysInMonth, stdDays);
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50/80 transition-colors';
+
+          tr.innerHTML = `
+            <td class="py-2 px-2 border border-slate-200 text-center text-slate-500 font-medium">${idx + 1}</td>
+            <td class="p-0 border border-slate-200">
+              <input type="text" data-idx="${idx}" data-field="name" value="${escapeHtml(emp.name)}"
+                class="w-full h-full px-3 py-2 bg-inputbg font-medium text-slate-800 cell-input" />
+            </td>
+            <td class="p-0 border border-slate-200">
+              <select data-idx="${idx}" data-field="calcType"
+                class="w-full h-full px-2 py-2 bg-white text-xs font-semibold text-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-navy ${emp.calcType === 'fixed' ? 'text-amber-700 bg-amber-50/50' : 'text-navy'}">
+                <option value="daily" ${emp.calcType === 'daily' ? 'selected' : ''}>Theo công</option>
+                <option value="fixed" ${emp.calcType === 'fixed' ? 'selected' : ''}>Cố định</option>
+              </select>
+            </td>
+            <td class="p-0 border border-slate-200">
+              <input type="number" step="0.5" data-idx="${idx}" data-field="baseSalary" value="${emp.baseSalary || ''}"
+                class="w-full h-full px-2 py-2 bg-inputbg text-right font-medium text-slate-800 cell-input" />
+            </td>
+            <td class="p-0 border border-slate-200">
+              <input type="number" step="0.5" data-idx="${idx}" data-field="leave" value="${emp.leave || ''}" placeholder="0"
+                class="w-full h-full px-2 py-2 bg-inputbg text-right text-slate-800 cell-input" />
+            </td>
+            <td class="p-0 border border-slate-200">
+              <input type="number" step="0.5" data-idx="${idx}" data-field="unpaid" value="${emp.unpaid || ''}" placeholder="0"
+                class="w-full h-full px-2 py-2 bg-inputbg text-right text-rose-600 font-medium cell-input" />
+            </td>
+            <td id="cell-cong-${idx}" class="py-2 px-2 border border-slate-200 text-right font-medium text-slate-700 bg-slate-50/50">
+              ${fmtNum(calc.cong, 0)}
+            </td>
+            <td id="cell-wage-${idx}" class="py-2 px-2 border border-slate-200 text-right font-semibold text-slate-800 bg-slate-50/50">
+              ${fmtNum(calc.luongCong, 1)}
+            </td>
+            <td class="p-0 border border-slate-200">
+              <input type="number" step="0.1" data-idx="${idx}" data-field="advance" value="${emp.advance || ''}" placeholder="0"
+                class="w-full h-full px-2 py-2 bg-inputbg text-right text-slate-800 cell-input" />
+            </td>
+            <td class="p-0 border border-slate-200">
+              <input type="number" step="0.1" data-idx="${idx}" data-field="noteAdj" value="${emp.noteAdj || ''}" placeholder="0"
+                class="w-full h-full px-2 py-2 bg-inputbg text-right text-slate-800 cell-input" />
+            </td>
+            <td id="cell-lanh-${idx}" class="py-2 px-3 border border-slate-200 text-right font-bold text-navy bg-blue-50/40">
+              ${fmtNum(calc.lanh, 1)}
+            </td>
+            <td class="py-1.5 px-2 border border-slate-200 text-center">
+              <button onclick="deleteRow(${idx})" title="Xóa dòng" type="button"
+                class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        // Attach input listeners
+        tbody.querySelectorAll('input, select').forEach((el) => {
+          el.addEventListener('input', handleCellChange);
+          el.addEventListener('change', handleCellChange);
+          el.addEventListener('keydown', handleCellKeydown);
+        });
+      }
+
+      // Footer note sync
+      document.getElementById('footerNoteText').value = state.footerNoteText;
+      document.getElementById('footerNoteAmount').value = state.footerNoteAmount || '';
+
+      recalculateTotals();
+    }
+
+    function handleCellChange(e) {
+      const idx = parseInt(e.target.dataset.idx, 10);
+      const field = e.target.dataset.field;
+      const val = e.target.value;
+
+      if (field === 'name' || field === 'calcType') {
+        state.employees[idx][field] = val;
+        if (field === 'calcType') {
+          // Update styling of select
+          e.target.className = `w-full h-full px-2 py-2 bg-white text-xs font-semibold text-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-navy ${val === 'fixed' ? 'text-amber-700 bg-amber-50/50' : 'text-navy'}`;
+        }
+      } else {
+        state.employees[idx][field] = val === '' ? 0 : parseFloat(val);
+      }
+
+      // Fast update of this row's calculated cells without losing focus
+      const daysInMonth = getDaysInMonth(state.month, state.year);
+      const stdDays = getStandardDays(state.month, state.year);
+      const calc = calculateRow(state.employees[idx], daysInMonth, stdDays);
+
+      document.getElementById(`cell-cong-${idx}`).textContent = fmtNum(calc.cong, 0);
+      document.getElementById(`cell-wage-${idx}`).textContent = fmtNum(calc.luongCong, 1);
+      document.getElementById(`cell-lanh-${idx}`).textContent = fmtNum(calc.lanh, 1);
+
+      recalculateTotals();
+    }
+
+    /**
+     * Smooth Enter key navigation to move down to the same column in the next row
+     */
+    function handleCellKeydown(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const idx = parseInt(e.target.dataset.idx, 10);
+        const field = e.target.dataset.field;
+        const nextInput = document.querySelector(`[data-idx="${idx + 1}"][data-field="${field}"]`);
+        if (nextInput) {
+          nextInput.focus();
+          if (nextInput.select) nextInput.select();
+        }
+      }
+    }
+
+    function recalculateTotals() {
+      const daysInMonth = getDaysInMonth(state.month, state.year);
+      const stdDays = getStandardDays(state.month, state.year);
+
+      let sumBase = 0, sumLeave = 0, sumUnpaid = 0, sumWage = 0, sumAdvance = 0, sumNoteAdj = 0, sumPayout = 0;
+
+      state.employees.forEach((emp) => {
+        const calc = calculateRow(emp, daysInMonth, stdDays);
+        sumBase += numVal(emp.baseSalary);
+        sumLeave += numVal(emp.leave);
+        sumUnpaid += numVal(emp.unpaid);
+        sumWage += calc.luongCong;
+        sumAdvance += numVal(emp.advance);
+        sumNoteAdj += numVal(emp.noteAdj);
+        sumPayout += calc.lanh;
+      });
+
+      const footerAmt = numVal(state.footerNoteAmount);
+      sumPayout = Math.round((sumPayout + footerAmt) * 10) / 10;
+
+      document.getElementById('footerNoteDisplay').textContent = fmtNum(footerAmt, 1);
+      document.getElementById('totalBaseSalary').textContent = fmtNum(sumBase, 1);
+      document.getElementById('totalLeave').textContent = fmtNum(sumLeave, 0);
+      document.getElementById('totalUnpaid').textContent = fmtNum(sumUnpaid, 0);
+      document.getElementById('totalWage').textContent = fmtNum(sumWage, 1);
+      document.getElementById('totalAdvance').textContent = fmtNum(sumAdvance, 1);
+      document.getElementById('totalNoteAdj').textContent = fmtNum(sumNoteAdj, 1);
+      document.getElementById('totalPayout').textContent = fmtNum(sumPayout, 1);
+      document.getElementById('kpiTotalPayout').textContent = fmtNum(sumPayout, 1);
+
+      return { sumBase, sumLeave, sumUnpaid, sumWage, sumAdvance, sumNoteAdj, sumPayout, footerAmt };
+    }
+
+    function deleteRow(idx) {
+      state.employees.splice(idx, 1);
+      renderAll();
+      showToast('Đã xóa 1 dòng nhân viên', 'info');
+    }
+
+    function addNewEmployeeRow() {
+      state.employees.push({
+        name: '',
+        calcType: 'daily',
+        baseSalary: 10,
+        leave: 0,
+        unpaid: 0,
+        advance: 0,
+        noteAdj: 0,
+      });
+      renderAll();
+      const lastIdx = state.employees.length - 1;
+      const nameInput = document.querySelector(`[data-idx="${lastIdx}"][data-field="name"]`);
+      if (nameInput) nameInput.focus();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 5. EXCEL IMPORT (SMART PARSER)
+    // =========================================================================
+    function handleExcelFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          state.uploadedWorkbook = workbook;
+          state.uploadedFileName = file.name;
+
+          // Populate sheet dropdown
+          const sheetSel = document.getElementById('importSheetSelect');
+          sheetSel.innerHTML = '';
+          workbook.SheetNames.forEach((name) => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            sheetSel.appendChild(opt);
+          });
+
+          document.getElementById('importModalFileName').textContent = file.name;
+          document.getElementById('importModal').classList.remove('hidden');
+          document.getElementById('importModal').classList.add('flex');
+        } catch (err) {
+          console.error(err);
+          showToast('Không thể đọc file Excel. Vui lòng kiểm tra lại định dạng .xlsx/.xls!', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function closeImportModal() {
+      document.getElementById('importModal').classList.add('hidden');
+      document.getElementById('importModal').classList.remove('flex');
+      document.getElementById('excelFileInput').value = '';
+    }
+
+    /**
+     * Smart parser: finds the last/most recent header row containing "Tên" and "Lương"
+     * Works for both single-table sheets and multi-month sheets (like 2024-2025.xlsx).
+     */
+    function confirmImportExcel() {
+      const sheetName = document.getElementById('importSheetSelect').value;
+      const mode = document.querySelector('input[name="importMode"]:checked').value;
+      const ws = state.uploadedWorkbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      // Search for all header occurrences (row index, col indices)
+      let bestHeader = null;
+
+      for (let r = 0; r < rows.length; r++) {
+        const row = rows[r];
+        if (!Array.isArray(row)) continue;
+
+        // A single row might even have 2 side-by-side tables (e.g. Oct on left, Nov on right)
+        // Scan from left to right; later matches overwrite earlier ones (picking the newest/rightmost/bottommost table)
+        for (let c = 0; c < row.length; c++) {
+          const cellText = String(row[c] || '').trim().toLowerCase();
+          if (cellText === 'tên' || cellText === 'tên nhân viên' || cellText === 'họ tên') {
+            // Check nearby columns (c+1 to c+4) for "lương"
+            let salaryCol = -1;
+            let calcTypeCol = -1;
+            let leaveCol = -1;
+            let unpaidCol = -1;
+            let advanceCol = -1;
+            let noteCol = -1;
+
+            for (let offset = 1; offset <= 10 && c + offset < row.length; offset++) {
+              const h = String(row[c + offset] || '').trim().toLowerCase();
+              if ((h === 'lương' || h.startsWith('lương (')) && salaryCol === -1) salaryCol = c + offset;
+              else if (h.includes('cách tính')) calcTypeCol = c + offset;
+              else if (h.includes('nghỉ phép')) leaveCol = c + offset;
+              else if (h.includes('k.phép') || h.includes('không phép')) unpaidCol = c + offset;
+              else if (h === 'ứng' || h.startsWith('ứng (')) advanceCol = c + offset;
+              else if (h.includes('ghi chú')) noteCol = c + offset;
+            }
+
+            if (salaryCol !== -1) {
+              bestHeader = { r, nameCol: c, salaryCol, calcTypeCol, leaveCol, unpaidCol, advanceCol, noteCol };
+            }
+          }
+        }
+      }
+
+      if (!bestHeader) {
+        showToast('Không tìm thấy bảng có cột "Tên" và "Lương" trong sheet này!', 'error');
+        return;
+      }
+
+      // Extract employees below bestHeader.r
+      const parsedEmployees = [];
+      for (let r = bestHeader.r + 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!row) break;
+        const name = String(row[bestHeader.nameCol] || '').trim();
+        const salaryRaw = row[bestHeader.salaryCol];
+        const salary = parseFloat(String(salaryRaw).replace(',', '.'));
+
+        // Stop if empty name and empty salary, or hit summary row
+        if (!name) {
+          if (parsedEmployees.length > 0) break;
+          continue;
+        }
+        if (name.toLowerCase().includes('tổng') || name.toLowerCase().startsWith('tháng')) break;
+        if (isNaN(salary)) {
+          // Stop if hitting a non-numeric footer note row
+          if (parsedEmployees.length > 0) break;
+          continue;
+        }
+
+        // Determine calcType from Excel column if available
+        let calcType = 'daily';
+        if (bestHeader.calcTypeCol !== -1) {
+          const ct = String(row[bestHeader.calcTypeCol] || '').toLowerCase();
+          if (ct.includes('cố định') || ct.includes('fixed')) calcType = 'fixed';
+        }
+
+        const getNum = (col) => {
+          if (col === -1) return 0;
+          const v = parseFloat(String(row[col] || '').replace(',', '.'));
+          return isNaN(v) ? 0 : v;
+        };
+
+        parsedEmployees.push({
+          name,
+          calcType,
+          baseSalary: salary,
+          leave: mode === 'keepAll' ? getNum(bestHeader.leaveCol) : 0,
+          unpaid: mode === 'keepAll' ? getNum(bestHeader.unpaidCol) : 0,
+          advance: mode === 'keepAll' ? getNum(bestHeader.advanceCol) : 0,
+          noteAdj: mode === 'keepAll' ? getNum(bestHeader.noteCol) : 0,
+        });
+      }
+
+      if (parsedEmployees.length === 0) {
+        showToast('Không đọc được dòng nhân viên hợp lệ nào từ sheet đã chọn!', 'error');
+        return;
+      }
+
+      state.employees = parsedEmployees;
+      if (mode === 'newMonth') {
+        state.footerNoteText = '';
+        state.footerNoteAmount = 0;
+      }
+
+      // Show uploaded file badge
+      document.getElementById('uploadedFileName').textContent = state.uploadedFileName;
+      document.getElementById('uploadedFileBadge').classList.remove('hidden');
+      document.getElementById('uploadedFileBadge').classList.add('inline-flex');
+
+      closeImportModal();
+      renderAll();
+      showToast(`Đã nạp thành công ${parsedEmployees.length} nhân viên từ sheet "${sheetName}"!`, 'success');
+    }
+
+    // =========================================================================
+    // 6. PRE-EXPORT CHECKLIST MODAL
+    // =========================================================================
+    function openExportModal(type) {
+      state.pendingExportType = type;
+      const daysInMonth = getDaysInMonth(state.month, state.year);
+      const stdDays = getStandardDays(state.month, state.year);
+      const totals = recalculateTotals();
+
+      document.getElementById('modalPeriod').textContent = `${pad2(state.month)}/${state.year}`;
+      document.getElementById('modalDays').textContent = `${daysInMonth} ngày`;
+      document.getElementById('modalStdDays').textContent = `${stdDays} công`;
+      document.getElementById('modalTotal').textContent = `${fmtNum(totals.sumPayout, 1)} tr`;
+
+      // Show Excel append option if exporting Excel & original workbook exists
+      const excelOptBox = document.getElementById('excelExportOptionBox');
+      if (type === 'excel' && state.uploadedWorkbook) {
+        document.getElementById('modalNewSheetName').textContent = `Thang_${pad2(state.month)}_${state.year}`;
+        excelOptBox.classList.remove('hidden');
+      } else {
+        excelOptBox.classList.add('hidden');
+      }
+
+      // Reset checkboxes
+      document.querySelectorAll('.export-check').forEach((cb) => (cb.checked = false));
+      updateConfirmExportBtn();
+
+      document.getElementById('exportModal').classList.remove('hidden');
+      document.getElementById('exportModal').classList.add('flex');
+    }
+
+    function closeExportModal() {
+      document.getElementById('exportModal').classList.add('hidden');
+      document.getElementById('exportModal').classList.remove('flex');
+    }
+
+    function toggleCheckAll() {
+      const checks = Array.from(document.querySelectorAll('.export-check'));
+      const allChecked = checks.every((c) => c.checked);
+      checks.forEach((c) => (c.checked = !allChecked));
+      updateConfirmExportBtn();
+    }
+
+    function updateConfirmExportBtn() {
+      const checks = Array.from(document.querySelectorAll('.export-check'));
+      const allChecked = checks.every((c) => c.checked);
+      document.getElementById('btnConfirmExport').disabled = !allChecked;
+      document.getElementById('btnCheckAll').textContent = allChecked ? 'Bỏ chọn tất cả' : 'Chọn tất cả';
+    }
+
+    async function executeExport() {
+      closeExportModal();
+      const type = state.pendingExportType;
+      if (type === 'excel') exportToExcel();
+      else if (type === 'pdf') await exportToPDF();
+      else if (type === 'image') await exportToImage();
+    }
+
+    // =========================================================================
+    // 7. EXPORT 1: EXCEL (.xlsx) WITH REAL FORMULAS
+    // =========================================================================
+    function exportToExcel() {
+      try {
+        const daysInMonth = getDaysInMonth(state.month, state.year);
+        const stdDays = getStandardDays(state.month, state.year);
+        const sheetName = `Thang_${pad2(state.month)}_${state.year}`;
+
+        // Build worksheet data with real Excel formulas
+        const aoa = [
+          [`BẢNG LƯƠNG THÁNG ${pad2(state.month)}/${state.year}`],
+          ['Tháng/Năm:', `${pad2(state.month)}/${state.year}`, 'Số ngày:', daysInMonth, 'Công chuẩn:', stdDays],
+          [],
+          ['STT', 'Tên', 'Cách tính', 'Lương', 'Nghỉ phép', 'K.phép (-1tr)', 'Công', 'Lương/Công', 'Ứng', 'Ghi chú (+/-)', 'Lãnh'],
+        ];
+
+        const startRow = 5; // 1-indexed Excel row for first employee
+        state.employees.forEach((emp, i) => {
+          const r = startRow + i;
+          const calcTypeLabel = emp.calcType === 'fixed' ? 'Cố định' : 'Theo công';
+          aoa.push([
+            i + 1,
+            emp.name,
+            calcTypeLabel,
+            numVal(emp.baseSalary),
+            numVal(emp.leave),
+            numVal(emp.unpaid),
+            { f: `$D$2-E${r}` }, // Công = Số ngày - Nghỉ phép
+            { f: `IF(C${r}="Cố định",D${r},ROUNDUP((D${r}/$F$2)*G${r},1)-(1*F${r}))` }, // Lương/Công
+            numVal(emp.advance),
+            numVal(emp.noteAdj),
+            { f: `H${r}-I${r}+J${r}` }, // Lãnh
+          ]);
+        });
+
+        const endRow = startRow + state.employees.length - 1;
+        const noteRow = endRow + 1;
+        aoa.push([
+          'Ghi chú',
+          state.footerNoteText || '',
+          '', '', '', '', '', '', '',
+          numVal(state.footerNoteAmount),
+          { f: `J${noteRow}` },
+        ]);
+
+        const totalRow = noteRow + 1;
+        aoa.push([
+          '',
+          'TỔNG CỘNG',
+          '',
+          { f: `SUM(D${startRow}:D${endRow})` },
+          { f: `SUM(E${startRow}:E${endRow})` },
+          { f: `SUM(F${startRow}:F${endRow})` },
+          '',
+          { f: `SUM(H${startRow}:H${endRow})` },
+          { f: `SUM(I${startRow}:I${endRow})` },
+          { f: `SUM(J${startRow}:J${noteRow})` },
+          { f: `SUM(K${startRow}:K${noteRow})` },
+        ]);
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        // Set column widths
+        ws['!cols'] = [
+          { wch: 8 }, { wch: 18 }, { wch: 12 }, { wch: 10 }, { wch: 11 },
+          { wch: 13 }, { wch: 8 }, { wch: 13 }, { wch: 10 }, { wch: 14 }, { wch: 13 },
+        ];
+
+        const saveModeEl = document.querySelector('input[name="excelSaveMode"]:checked');
+        const appendMode = state.uploadedWorkbook && saveModeEl && saveModeEl.value === 'append';
+
+        let wb;
+        let outFileName;
+        if (appendMode) {
+          wb = state.uploadedWorkbook;
+          // If sheetName already exists, replace it
+          if (wb.SheetNames.includes(sheetName)) {
+            wb.Sheets[sheetName] = ws;
+          } else {
+            XLSX.utils.book_append_sheet(wb, ws, sheetName);
+          }
+          outFileName = state.uploadedFileName.replace(/\.xlsx?$/i, '') + `_CapNhat_${pad2(state.month)}_${state.year}.xlsx`;
+        } else {
+          wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, sheetName);
+          outFileName = `Bang_Luong_Thang_${pad2(state.month)}_${state.year}.xlsx`;
+        }
+
+        XLSX.writeFile(wb, outFileName);
+        showToast(`Đã xuất file Excel: ${outFileName}`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Có lỗi xảy ra khi xuất Excel!', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 8. CLEAN RENDER BUILDER FOR PDF & HIGH-RES PNG
+    // =========================================================================
+    function buildCleanExportHTML() {
+      const daysInMonth = getDaysInMonth(state.month, state.year);
+      const stdDays = getStandardDays(state.month, state.year);
+      const totals = recalculateTotals();
+      const now = new Date();
+      const dateStr = `${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+
+      let rowsHtml = '';
+      state.employees.forEach((emp, idx) => {
+        const calc = calculateRow(emp, daysInMonth, stdDays);
+        const bg = idx % 2 === 1 ? 'background:#F8FAFC;' : 'background:#FFFFFF;';
+        rowsHtml += `
+          <tr style="${bg}">
+            <td style="border:1px solid #CBD5E1;padding:7px 6px;text-align:center;color:#475569;">${idx + 1}</td>
+            <td style="border:1px solid #CBD5E1;padding:7px 10px;font-weight:600;color:#0F172A;">${escapeHtml(emp.name)}</td>
+            <td style="border:1px solid #CBD5E1;padding:7px 6px;text-align:center;color:${emp.calcType === 'fixed' ? '#B45309' : '#1F3864'};font-weight:600;font-size:12px;">
+              ${emp.calcType === 'fixed' ? 'Cố định' : 'Theo công'}
+            </td>
+            <td style="border:1px solid #CBD5E1;padding:7px 8px;text-align:right;">${fmtNum(emp.baseSalary, 1)}</td>
+            <td style="border:1px solid #CBD5E1;padding:7px 8px;text-align:right;">${emp.leave ? fmtNum(emp.leave, 0) : ''}</td>
+            <td style="border:1px solid #CBD5E1;padding:7px 8px;text-align:right;color:#E11D48;font-weight:600;">${emp.unpaid ? fmtNum(emp.unpaid, 0) : ''}</td>
+            <td style="border:1px solid #CBD5E1;padding:7px 8px;text-align:right;">${fmtNum(calc.cong, 0)}</td>
+            <td style="border:1px solid #CBD5E1;padding:7px 8px;text-align:right;font-weight:600;">${fmtNum(calc.luongCong, 1)}</td>
+            <td style="border:1px solid #CBD5E1;padding:7px 8px;text-align:right;">${emp.advance ? fmtNum(emp.advance, 1) : ''}</td>
+            <td style="border:1px solid #CBD5E1;padding:7px 8px;text-align:right;">${emp.noteAdj ? fmtNum(emp.noteAdj, 1) : ''}</td>
+            <td style="border:1px solid #CBD5E1;padding:7px 10px;text-align:right;font-weight:700;color:#1F3864;background:#EFF6FF;">${fmtNum(calc.lanh, 1)}</td>
+          </tr>
+        `;
+      });
+
+      const html = `
+        <div style="border:2px solid #1F3864;border-radius:10px;overflow:hidden;background:#FFFFFF;">
+          <div style="background:#1F3864;color:#FFFFFF;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:20px;font-weight:800;letter-spacing:0.5px;">BẢNG LƯƠNG THÁNG ${pad2(state.month)}/${state.year}</div>
+              <div style="font-size:12px;color:#BFDBFE;margin-top:3px;">Số ngày trong tháng: <strong>${daysInMonth} ngày</strong> &nbsp;|&nbsp; Công chuẩn: <strong>${stdDays} công</strong> &nbsp;|&nbsp; Tổng nhân viên: <strong>${state.employees.length}</strong></div>
+            </div>
+            <div style="text-align:right;font-size:11px;color:#DBEAFE;">
+              <div>Ngày xuất: ${dateStr}</div>
+              <div style="margin-top:2px;">Đơn vị: Triệu đồng (tr)</div>
+            </div>
+          </div>
+
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead>
+              <tr style="background:#2C4D87;color:#FFFFFF;font-size:11px;text-transform:uppercase;">
+                <th style="border:1px solid #1F3864;padding:9px 6px;text-align:center;width:45px;">STT</th>
+                <th style="border:1px solid #1F3864;padding:9px 10px;text-align:left;">Tên nhân viên</th>
+                <th style="border:1px solid #1F3864;padding:9px 6px;text-align:center;width:90px;">Cách tính</th>
+                <th style="border:1px solid #1F3864;padding:9px 8px;text-align:right;width:80px;">Lương</th>
+                <th style="border:1px solid #1F3864;padding:9px 8px;text-align:right;width:85px;">Nghỉ phép</th>
+                <th style="border:1px solid #1F3864;padding:9px 8px;text-align:right;width:95px;">K.phép (-1tr)</th>
+                <th style="border:1px solid #1F3864;padding:9px 8px;text-align:right;width:65px;">Công</th>
+                <th style="border:1px solid #1F3864;padding:9px 8px;text-align:right;width:95px;">Lương/Công</th>
+                <th style="border:1px solid #1F3864;padding:9px 8px;text-align:right;width:75px;">Ứng</th>
+                <th style="border:1px solid #1F3864;padding:9px 8px;text-align:right;width:95px;">Ghi chú (+/-)</th>
+                <th style="border:1px solid #1F3864;padding:9px 10px;text-align:right;width:100px;background:#16294A;">Lãnh (tr)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+              ${state.footerNoteText || totals.footerAmt ? `
+                <tr style="background:#F8FAFC;">
+                  <td style="border:1px solid #CBD5E1;padding:7px 6px;text-align:center;font-size:11px;color:#64748B;">Ghi chú</td>
+                  <td colspan="8" style="border:1px solid #CBD5E1;padding:7px 10px;font-style:italic;color:#334155;">${escapeHtml(state.footerNoteText)}</td>
+                  <td style="border:1px solid #CBD5E1;padding:7px 8px;text-align:right;">${totals.footerAmt ? fmtNum(totals.footerAmt, 1) : ''}</td>
+                  <td style="border:1px solid #CBD5E1;padding:7px 10px;text-align:right;font-weight:600;color:#1F3864;">${totals.footerAmt ? fmtNum(totals.footerAmt, 1) : ''}</td>
+                </tr>
+              ` : ''}
+            </tbody>
+            <tfoot>
+              <tr style="background:#DBEAFE;font-weight:800;color:#1F3864;font-size:14px;">
+                <td colspan="3" style="border:1px solid #94A3B8;padding:10px;text-align:right;text-transform:uppercase;">Tổng cộng</td>
+                <td style="border:1px solid #94A3B8;padding:10px 8px;text-align:right;">${fmtNum(totals.sumBase, 1)}</td>
+                <td style="border:1px solid #94A3B8;padding:10px 8px;text-align:right;">${fmtNum(totals.sumLeave, 0)}</td>
+                <td style="border:1px solid #94A3B8;padding:10px 8px;text-align:right;">${fmtNum(totals.sumUnpaid, 0)}</td>
+                <td style="border:1px solid #94A3B8;padding:10px 8px;text-align:center;">—</td>
+                <td style="border:1px solid #94A3B8;padding:10px 8px;text-align:right;">${fmtNum(totals.sumWage, 1)}</td>
+                <td style="border:1px solid #94A3B8;padding:10px 8px;text-align:right;">${fmtNum(totals.sumAdvance, 1)}</td>
+                <td style="border:1px solid #94A3B8;padding:10px 8px;text-align:right;">${fmtNum(totals.sumNoteAdj, 1)}</td>
+                <td style="border:1px solid #94A3B8;padding:10px;text-align:right;font-size:16px;background:#BFDBFE;">${fmtNum(totals.sumPayout, 1)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `;
+
+      const area = document.getElementById('exportRenderArea');
+      area.innerHTML = html;
+      return document.getElementById('exportRenderWrapper');
+    }
+
+    // =========================================================================
+    // 9. EXPORT 2: HIGH-RES PNG (scale: 3)
+    // =========================================================================
+    async function exportToImage() {
+      try {
+        showToast('Đang tạo ảnh độ nét cao...', 'info');
+        const target = buildCleanExportHTML();
+        const canvas = await html2canvas(target, {
+          scale: 3,
+          backgroundColor: '#FFFFFF',
+          useCORS: true,
+        });
+        const link = document.createElement('a');
+        link.download = `Bang_Luong_Thang_${pad2(state.month)}_${state.year}.png`;
+        link.href = canvas.toDataURL('image/png', 1.0);
+        link.click();
+        showToast('Đã tải xuống ảnh PNG độ nét cao!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Có lỗi xảy ra khi xuất ảnh!', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 10. EXPORT 3: PDF A4 LANDSCAPE (via html2canvas scale: 3 + jsPDF)
+    // =========================================================================
+    async function exportToPDF() {
+      try {
+        showToast('Đang tạo file PDF A4 ngang...', 'info');
+        const target = buildCleanExportHTML();
+        const canvas = await html2canvas(target, {
+          scale: 3,
+          backgroundColor: '#FFFFFF',
+          useCORS: true,
+        });
+
+        const imgData = canvas.toDataURL('image/png', 1.0);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4',
+        });
+
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const margin = 8;
+        const maxW = pageWidth - margin * 2;
+        const maxH = pageHeight - margin * 2;
+
+        const imgRatio = canvas.width / canvas.height;
+        let renderW = maxW;
+        let renderH = renderW / imgRatio;
+
+        if (renderH > maxH) {
+          renderH = maxH;
+          renderW = renderH * imgRatio;
+        }
+
+        const x = (pageWidth - renderW) / 2;
+        const y = (pageHeight - renderH) / 2;
+
+        pdf.addImage(imgData, 'PNG', x, y, renderW, renderH);
+        pdf.save(`Bang_Luong_Thang_${pad2(state.month)}_${state.year}.pdf`);
+        showToast('Đã tải xuống file PDF sắc nét!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Có lỗi xảy ra khi xuất PDF!', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 11. EVENT LISTENERS & BOOTSTRAP
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      initSelectors();
+      renderAll();
+
+      // File upload & Drag-and-Drop
+      const fileInput = document.getElementById('excelFileInput');
+      const dropZone = document.getElementById('dropZone');
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleExcelFile(e.target.files[0]);
+      });
+
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('bg-blue-100', 'border-navy');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('bg-blue-100', 'border-navy');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('bg-blue-100', 'border-navy');
+        if (e.dataTransfer.files.length > 0) handleExcelFile(e.dataTransfer.files[0]);
+      });
+
+      // Sample data button
+      document.getElementById('btnLoadSample').addEventListener('click', () => {
+        state.employees = JSON.parse(JSON.stringify(SAMPLE_EMPLOYEES));
+        state.footerNoteText = 'Chánh ngủ 23';
+        state.footerNoteAmount = 0;
+        renderAll();
+        showToast('Đã nạp lại dữ liệu mẫu 18 nhân viên!', 'info');
+      });
+
+      // Add new row
+      document.getElementById('btnAddRow').addEventListener('click', () => {
+        state.employees.push({
+          name: '',
+          calcType: 'daily',
+      // Clear entire table button
+      document.getElementById('btnClearAll').addEventListener('click', () => {
+        state.employees = [];
+        state.footerNoteText = '';
+        state.footerNoteAmount = 0;
+        renderAll();
+        showToast('Đã xóa trắng toàn bộ bảng lương!', 'info');
+      });
+
+      // Add new row
+      document.getElementById('btnAddRow').addEventListener('click', addNewEmployeeRow);
+
+      // Clear monthly inputs (leave, unpaid, advance, noteAdj)
+      document.getElementById('btnClearInputs').addEventListener('click', () => {
+        state.employees.forEach((emp) => {
+          emp.leave = 0;
+          emp.unpaid = 0;
+          emp.advance = 0;
+          emp.noteAdj = 0;
+        });
+        state.footerNoteText = '';
+        state.footerNoteAmount = 0;
+        renderAll();
+        showToast('Đã xóa trắng Nghỉ phép, K.phép, Ứng và Ghi chú để lập tháng mới!', 'info');
+      });
+
+      // Footer note inputs
+      document.getElementById('footerNoteText').addEventListener('input', (e) => {
+        state.footerNoteText = e.target.value;
+      });
+      document.getElementById('footerNoteAmount').addEventListener('input', (e) => {
+        state.footerNoteAmount = e.target.value === '' ? 0 : parseFloat(e.target.value);
+        recalculateTotals();
+      });
+    });
+  </script>
+</body>
+</html>
