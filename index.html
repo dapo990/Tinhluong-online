@@ -452,7 +452,8 @@
         formulaText = `(${formatNum(base)} / ${stdDays}) × ${formatNum(days)}`;
       }
 
-      if (bonus > 0) formulaText += ` + ${formatNum(bonus)}`;
+      if (bonus < 0) formulaText += ` - ${formatNum(Math.abs(bonus))} (PC)`;
+      else formulaText += ` + ${formatNum(bonus)} (PC)`;
       if (deduct > 0) formulaText += ` - ${formatNum(deduct)}`;
       if (unpaidPenalty > 0) formulaText += ` - ${formatNum(unpaidPenalty)} (KP)`;
 
@@ -1012,7 +1013,7 @@
           { key: 'note', title: 'Ghi chú', width: 22, align: 'left' }
         );
         if (!hideFormula) {
-          cols.push({ key: 'formula', title: 'Cách tính', width: 32, align: 'left' });
+          cols.push({ key: 'formula', title: 'Cách tính', width: 38, align: 'left' });
         }
 
         const idxOf = (key) => cols.findIndex((c) => c.key === key) + 1;
