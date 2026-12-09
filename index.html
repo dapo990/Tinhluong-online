@@ -370,10 +370,17 @@
     }
 
     function parseVNNumber(val) {
-      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      if (typeof val === 'number') return isNaN(val) ? 0 : (val || 0);
       if (val === null || val === undefined) return 0;
-      let str = String(val).trim();
+      let str = String(val).trim().replace(/[−–—]/g, '-').replace(/\s+/g, '');
       if (!str) return 0;
+      let sign = 1;
+      if (str.startsWith('-')) {
+        sign = -1;
+        str = str.slice(1);
+      } else if (str.startsWith('+')) {
+        str = str.slice(1);
+      }
       if (str.includes('.') && str.includes(',')) {
         if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
           str = str.replace(/\./g, '').replace(',', '.');
@@ -389,9 +396,9 @@
       } else if (/^\d{1,3}(\.\d{3})+$/.test(str)) {
         str = str.replace(/\./g, '');
       }
-      str = str.replace(/[^\d.-]/g, '');
+      str = str.replace(/[^\d.]/g, '');
       const num = parseFloat(str);
-      return isNaN(num) ? 0 : num;
+      return isNaN(num) ? 0 : (sign * num || 0);
     }
 
     function formatNum(num) {
@@ -564,6 +571,7 @@
 
         const rowBg = idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
         const tr = document.createElement('tr');
+        tr.dataset.row = String(idx);
         tr.className = `${rowBg} hover:bg-blue-50/40 transition`;
         tr.innerHTML = `
           <td class="py-2 px-2.5 text-center text-slate-500 font-medium">${idx + 1}</td>
@@ -575,6 +583,8 @@
           <td class="py-2 px-2">
             <input type="text" inputmode="decimal" value="${emp.baseSalary ? formatNum(emp.baseSalary) : ''}" placeholder="0"
               onfocus="this.value = state.employees[${idx}].baseSalary || ''"
+              oninput="liveUpdateNumberField(${idx}, 'baseSalary', this.value, this)"
+              onkeydown="if (event.key === 'Enter') this.blur();"
               onblur="updateNumberField(${idx}, 'baseSalary', this.value)"
               class="table-input text-right font-medium text-slate-800" />
           </td>
@@ -588,31 +598,39 @@
           <td class="py-2 px-2">
             <input type="text" inputmode="decimal" value="${emp.paidLeave ? formatNum(emp.paidLeave) : ''}" placeholder="0"
               onfocus="this.value = state.employees[${idx}].paidLeave || ''"
+              oninput="liveUpdateDecimalField(${idx}, 'paidLeave', this.value)"
+              onkeydown="if (event.key === 'Enter') this.blur();"
               onblur="updateDecimalField(${idx}, 'paidLeave', this.value)"
               class="table-input text-center font-medium text-amber-700" />
           </td>
-          <td class="py-2 px-2.5 text-center font-bold bg-blue-50/40 text-blue-700">
+          <td data-cell="days" class="py-2 px-2.5 text-center font-bold bg-blue-50/40 text-blue-700">
             ${formatNum(c.days)}
           </td>
           <td class="py-2 px-2 bg-rose-50/40">
             <input type="text" inputmode="decimal" value="${emp.unpaidLeave ? formatNum(emp.unpaidLeave) : ''}" placeholder="0"
               onfocus="this.value = state.employees[${idx}].unpaidLeave || ''"
+              oninput="liveUpdateDecimalField(${idx}, 'unpaidLeave', this.value)"
+              onkeydown="if (event.key === 'Enter') this.blur();"
               onblur="updateDecimalField(${idx}, 'unpaidLeave', this.value)"
               class="table-input text-center text-rose-700 font-bold" />
           </td>
           <td class="py-2 px-2">
-            <input type="text" inputmode="decimal" value="${emp.bonus ? formatNum(emp.bonus) : ''}" placeholder="0"
+            <input type="text" inputmode="text" value="${emp.bonus ? formatNum(emp.bonus) : ''}" placeholder="0"
               onfocus="this.value = state.employees[${idx}].bonus || ''"
+              oninput="liveUpdateNumberField(${idx}, 'bonus', this.value, this)"
+              onkeydown="if (event.key === 'Enter') this.blur();"
               onblur="updateNumberField(${idx}, 'bonus', this.value)"
-              class="table-input text-right text-emerald-700 font-medium" />
+              class="table-input text-right ${emp.bonus < 0 ? 'text-rose-600' : 'text-emerald-700'} font-medium" />
           </td>
           <td class="py-2 px-2">
             <input type="text" inputmode="decimal" value="${emp.deduct ? formatNum(emp.deduct) : ''}" placeholder="0"
               onfocus="this.value = state.employees[${idx}].deduct || ''"
+              oninput="liveUpdateNumberField(${idx}, 'deduct', this.value, this)"
+              onkeydown="if (event.key === 'Enter') this.blur();"
               onblur="updateNumberField(${idx}, 'deduct', this.value)"
               class="table-input text-right text-rose-600 font-medium" />
           </td>
-          <td class="py-2 px-3 text-right font-bold text-slate-900 bg-slate-50/80 whitespace-nowrap">
+          <td data-cell="net" class="py-2 px-3 text-right font-bold text-slate-900 bg-slate-50/80 whitespace-nowrap">
             ${formatNet(c.net)}
           </td>
           <td class="py-2 px-2">
@@ -620,7 +638,7 @@
               onchange="updateField(${idx}, 'note', this.value)"
               class="table-input text-slate-700" />
           </td>
-          <td class="py-2 px-3 text-xs text-slate-500 whitespace-nowrap">
+          <td data-cell="formula" class="py-2 px-3 text-xs text-slate-500 whitespace-nowrap">
             ${escapeHtml(c.formulaText)}
           </td>
           <td class="py-2 px-2 text-center">
@@ -634,22 +652,6 @@
         `;
         tbody.appendChild(tr);
       });
-
-      document.getElementById('payrollTableFoot').innerHTML = `
-        <tr>
-          <td class="py-3 px-2.5 text-center"></td>
-          <td class="py-3 px-3 sticky-name-col bg-slate-100">TỔNG NV (${state.employees.length})</td>
-          <td class="py-3 px-2.5 text-right">${formatNum(sumBase)}</td>
-          <td class="py-3 px-2.5"></td>
-          <td class="py-3 px-2.5 text-center text-amber-700">${formatNum(sumPaidLeave)}</td>
-          <td class="py-3 px-2.5"></td>
-          <td class="py-3 px-2.5 text-center text-rose-700">${formatNum(sumUnpaidLeave)}</td>
-          <td class="py-3 px-2.5 text-right text-emerald-700">${formatNum(sumBonus)}</td>
-          <td class="py-3 px-2.5 text-right text-rose-600">${formatNum(sumDeduct)}</td>
-          <td class="py-3 px-3 text-right text-slate-900 text-base">${formatNet(sumNet)}</td>
-          <td class="py-3 px-3" colspan="3"></td>
-        </tr>
-      `;
 
       // Render danh sách ghi chú +/-
       const adjListEl = document.getElementById('adjustmentsList');
@@ -687,10 +689,30 @@
         });
       }
 
-      const adjTotal = calcAdjustmentsTotal();
-      const grandTotal = Math.round((sumNet + adjTotal) * 100) / 100;
+      renderTotals({ sumBase, sumPaidLeave, sumUnpaidLeave, sumBonus, sumDeduct, sumNet });
+    }
 
-      document.getElementById('subTotalEmpDisplay').textContent = `${formatNet(sumNet)} triệu`;
+    function renderTotals(sums) {
+      document.getElementById('payrollTableFoot').innerHTML = `
+        <tr>
+          <td class="py-3 px-2.5 text-center"></td>
+          <td class="py-3 px-3 sticky-name-col bg-slate-100">TỔNG NV (${state.employees.length})</td>
+          <td class="py-3 px-2.5 text-right">${formatNum(sums.sumBase)}</td>
+          <td class="py-3 px-2.5"></td>
+          <td class="py-3 px-2.5 text-center text-amber-700">${formatNum(sums.sumPaidLeave)}</td>
+          <td class="py-3 px-2.5"></td>
+          <td class="py-3 px-2.5 text-center text-rose-700">${formatNum(sums.sumUnpaidLeave)}</td>
+          <td class="py-3 px-2.5 text-right ${sums.sumBonus < 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatNum(sums.sumBonus)}</td>
+          <td class="py-3 px-2.5 text-right text-rose-600">${formatNum(sums.sumDeduct)}</td>
+          <td class="py-3 px-3 text-right text-slate-900 text-base">${formatNet(sums.sumNet)}</td>
+          <td class="py-3 px-3" colspan="3"></td>
+        </tr>
+      `;
+
+      const adjTotal = calcAdjustmentsTotal();
+      const grandTotal = Math.round((sums.sumNet + adjTotal) * 100) / 100;
+
+      document.getElementById('subTotalEmpDisplay').textContent = `${formatNet(sums.sumNet)} triệu`;
       const adjWrap = document.getElementById('adjTotalWrap');
       const adjDisplay = document.getElementById('adjTotalDisplay');
       if (state.adjustments.length > 0) {
@@ -703,6 +725,36 @@
 
       document.getElementById('grandTotalDisplay').textContent = `${formatNetTotal(grandTotal)} triệu`;
       document.getElementById('totalNetDisplay').textContent = `${formatNetTotal(grandTotal)} triệu`;
+    }
+
+    function updateComputedDisplays(changedIdx) {
+      const daysInMonth = getDaysInMonth(state.month, state.year);
+      const stdDays = getStandardWorkdays(state.month, state.year);
+      let sumBase = 0, sumPaidLeave = 0, sumUnpaidLeave = 0, sumBonus = 0, sumDeduct = 0, sumNet = 0;
+
+      state.employees.forEach((emp, idx) => {
+        const c = calcEmployee(emp, daysInMonth, stdDays);
+        sumBase += c.base;
+        sumPaidLeave += c.paidLeave;
+        sumUnpaidLeave += c.unpaidLeave;
+        sumBonus += c.bonus;
+        sumDeduct += c.deduct;
+        sumNet += c.net;
+
+        if (changedIdx === undefined || idx === changedIdx) {
+          const row = document.querySelector(`#payrollTableBody tr[data-row="${idx}"]`);
+          if (row) {
+            const daysCell = row.querySelector('[data-cell="days"]');
+            const netCell = row.querySelector('[data-cell="net"]');
+            const formulaCell = row.querySelector('[data-cell="formula"]');
+            if (daysCell) daysCell.textContent = formatNum(c.days);
+            if (netCell) netCell.textContent = formatNet(c.net);
+            if (formulaCell) formulaCell.textContent = c.formulaText;
+          }
+        }
+      });
+
+      renderTotals({ sumBase, sumPaidLeave, sumUnpaidLeave, sumBonus, sumDeduct, sumNet });
     }
 
     // --- Thao tác dữ liệu nhân viên ---
@@ -733,10 +785,29 @@
       renderAll();
     }
 
+    function liveUpdateNumberField(idx, field, value, inputEl) {
+      const num = parseVNNumber(value);
+      state.employees[idx][field] = num;
+      if (field === 'bonus' && inputEl) {
+        inputEl.classList.toggle('text-rose-600', num < 0);
+        inputEl.classList.toggle('text-emerald-700', num >= 0);
+      }
+      saveDraft();
+      updateComputedDisplays(idx);
+    }
+
     function updateNumberField(idx, field, value) {
       state.employees[idx][field] = parseVNNumber(value);
       saveDraft();
       renderAll();
+    }
+
+    function liveUpdateDecimalField(idx, field, value) {
+      const cleaned = String(value).trim().replace(',', '.');
+      const num = parseFloat(cleaned);
+      state.employees[idx][field] = isNaN(num) || num < 0 ? 0 : num;
+      saveDraft();
+      updateComputedDisplays(idx);
     }
 
     function updateDecimalField(idx, field, value) {
@@ -1280,7 +1351,7 @@
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#b45309;">${c.paidLeave ? formatNum(c.paidLeave) : '-'}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#1d4ed8;">${formatNum(c.days)}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#be123c;">${c.unpaidLeave ? formatNum(c.unpaidLeave) : '-'}</td>
-            <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;color:#047857;">${c.bonus ? formatNum(c.bonus) : '-'}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;color:${c.bonus < 0 ? '#be123c' : '#047857'};">${c.bonus ? formatNum(c.bonus) : '-'}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;color:#be123c;">${c.deduct ? formatNum(c.deduct) : '-'}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;font-weight:700;color:#0f172a;">${formatNet(c.net)}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:left;color:#334155;">${escapeHtml(emp.note || '')}</td>
@@ -1346,7 +1417,7 @@
                 <td style="border:1px solid #94a3b8;padding:10px 6px;text-align:center;color:#b45309;">${formatNum(sumPaidLeave)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 6px;"></td>
                 <td style="border:1px solid #94a3b8;padding:10px 6px;text-align:center;color:#be123c;">${formatNum(sumUnpaidLeave)}</td>
-                <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;color:#047857;">${formatNum(sumBonus)}</td>
+                <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;color:${sumBonus < 0 ? '#be123c' : '#047857'};">${formatNum(sumBonus)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;color:#be123c;">${formatNum(sumDeduct)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;color:${hasAdj ? '#0f172a' : '#1d4ed8'};font-size:${hasAdj ? '14px' : '15px'};">${formatNet(sumNet)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;"></td>
