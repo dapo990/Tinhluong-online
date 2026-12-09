@@ -126,13 +126,18 @@
 
       <!-- Thanh tùy chọn & nút xuất -->
       <div class="mt-4 pt-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-wrap items-center gap-4">
           <button id="btnAddRow" type="button" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
             </svg>
             Thêm nhân viên
           </button>
+
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-sm text-slate-700">
+            <input type="checkbox" id="hideModeExport" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span>Ẩn cột <strong>"Chế độ"</strong> khi xuất</span>
+          </label>
 
           <label class="inline-flex items-center gap-2 cursor-pointer select-none text-sm text-slate-700">
             <input type="checkbox" id="hideFormulaExport" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
@@ -185,7 +190,7 @@
     <section id="tableSection" class="hidden space-y-4">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto ios-scroll">
-          <table class="w-full text-left border-collapse min-w-[1080px]">
+          <table class="w-full text-left border-collapse min-w-[1220px]">
             <thead>
               <tr class="bg-slate-800 text-white text-xs uppercase tracking-wider">
                 <th class="py-3 px-2.5 text-center w-12">STT</th>
@@ -198,6 +203,7 @@
                 <th class="py-3 px-2.5 text-right min-w-[110px]">Phụ cấp (tr)</th>
                 <th class="py-3 px-2.5 text-right min-w-[110px]">Tạm ứng (tr)</th>
                 <th class="py-3 px-3 text-right min-w-[125px] bg-slate-900">Thực lãnh (tr)</th>
+                <th class="py-3 px-3 min-w-[160px]">Ghi chú</th>
                 <th class="py-3 px-3 min-w-[220px]">Cách tính</th>
                 <th class="py-3 px-2 text-center w-10"></th>
               </tr>
@@ -277,8 +283,12 @@
       </div>
       <div class="p-5 space-y-3 text-sm">
         <ul id="preExportChecklist" class="space-y-2 text-slate-700"></ul>
-        <div class="pt-3 border-t border-slate-200">
-          <label class="inline-flex items-center gap-2 cursor-pointer select-none font-medium text-slate-800">
+        <div class="pt-3 border-t border-slate-200 space-y-2">
+          <label class="flex items-center gap-2 cursor-pointer select-none font-medium text-slate-800">
+            <input type="checkbox" id="modalHideModeExport" class="w-4 h-4 rounded border-slate-300 text-blue-600" />
+            <span>Ẩn cột "Chế độ" trong file xuất</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none font-medium text-slate-800">
             <input type="checkbox" id="modalHideFormulaExport" class="w-4 h-4 rounded border-slate-300 text-blue-600" />
             <span>Ẩn cột "Cách tính" trong file xuất</span>
           </label>
@@ -317,7 +327,7 @@
   </div>
 
   <!-- Khung ẩn dùng để dựng bản in đẹp khi xuất PDF / Ảnh PNG -->
-  <div id="printRenderContainer" style="position: fixed; left: -99999px; top: 0; width: 1200px; background: #ffffff; padding: 28px; color: #0f172a;"></div>
+  <div id="printRenderContainer" style="position: fixed; left: -99999px; top: 0; width: 1260px; background: #ffffff; padding: 28px; color: #0f172a;"></div>
 
   <!-- Toast thông báo -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-full shadow-lg"></div>
@@ -328,6 +338,7 @@
     let state = {
       month: new Date().getMonth() + 1,
       year: new Date().getFullYear(),
+      hideModeExport: true,
       hideFormulaExport: true,
       employees: [],
       adjustments: []
@@ -346,6 +357,16 @@
 
     function getStandardWorkdays(month, year) {
       return Math.max(1, getDaysInMonth(month, year) - 2);
+    }
+
+    function colNumToLetter(num) {
+      let str = '';
+      while (num > 0) {
+        const rem = (num - 1) % 26;
+        str = String.fromCharCode(65 + rem) + str;
+        num = Math.floor((num - 1) / 26);
+      }
+      return str;
     }
 
     function parseVNNumber(val) {
@@ -397,8 +418,8 @@
       return Math.ceil((val - 1e-9) * 100) / 100;
     }
 
-    // Công thức mới: Ngày công = Số ngày trong tháng - Nghỉ phép
-    // Lương = ROUNDUP((Lương CB / (Số ngày tháng - 2)) * Ngày công, 2) + Phụ cấp - Tạm ứng - Không phép * 1
+    // Ngày công luôn = Số ngày trong tháng - Nghỉ phép (kể cả chế độ Cố định)
+    // Chế độ Cố định: không dùng ngày công để nhân chia lương
     function calcEmployee(emp, daysInMonth, stdDays) {
       const base = parseVNNumber(emp.baseSalary);
       const paidLeave = Math.max(0, parseVNNumber(emp.paidLeave));
@@ -466,10 +487,12 @@
           if (parsed && Array.isArray(parsed.employees)) {
             state.month = parsed.month || state.month;
             state.year = parsed.year || state.year;
+            state.hideModeExport = parsed.hideModeExport !== undefined ? parsed.hideModeExport : true;
             state.hideFormulaExport = parsed.hideFormulaExport !== undefined ? parsed.hideFormulaExport : true;
             state.employees = parsed.employees.map((e) => ({
               paidLeave: 0,
               unpaidLeave: 0,
+              note: '',
               ...e
             }));
             state.adjustments = Array.isArray(parsed.adjustments) ? parsed.adjustments : [];
@@ -490,6 +513,7 @@
 
       document.getElementById('monthSelect').value = String(state.month);
       document.getElementById('yearInput').value = String(state.year);
+      document.getElementById('hideModeExport').checked = state.hideModeExport;
       document.getElementById('hideFormulaExport').checked = state.hideFormulaExport;
       document.getElementById('daysInMonthDisplay').textContent = daysInMonth;
       document.getElementById('stdDaysDisplay').textContent = stdDays;
@@ -547,13 +571,12 @@
           </td>
           <td class="py-2 px-2">
             <input type="text" inputmode="decimal" value="${emp.paidLeave ? formatNum(emp.paidLeave) : ''}" placeholder="0"
-              ${emp.mode === 'fixed' ? 'disabled' : ''}
               onfocus="this.value = state.employees[${idx}].paidLeave || ''"
               onblur="updateDecimalField(${idx}, 'paidLeave', this.value)"
-              class="table-input text-center font-medium ${emp.mode === 'fixed' ? 'text-slate-400 cursor-not-allowed' : 'text-amber-700'}" />
+              class="table-input text-center font-medium text-amber-700" />
           </td>
-          <td class="py-2 px-2.5 text-center font-bold bg-blue-50/40 ${emp.mode === 'fixed' ? 'text-slate-400' : 'text-blue-700'}">
-            ${emp.mode === 'fixed' ? '-' : formatNum(c.days)}
+          <td class="py-2 px-2.5 text-center font-bold bg-blue-50/40 text-blue-700">
+            ${formatNum(c.days)}
           </td>
           <td class="py-2 px-2 bg-rose-50/40">
             <input type="text" inputmode="decimal" value="${emp.unpaidLeave ? formatNum(emp.unpaidLeave) : ''}" placeholder="0"
@@ -575,6 +598,11 @@
           </td>
           <td class="py-2 px-3 text-right font-bold text-slate-900 bg-slate-50/80 whitespace-nowrap">
             ${formatNum(c.net)}
+          </td>
+          <td class="py-2 px-2">
+            <input type="text" value="${escapeHtml(emp.note)}" placeholder="Ghi chú..."
+              onchange="updateField(${idx}, 'note', this.value)"
+              class="table-input text-slate-700" />
           </td>
           <td class="py-2 px-3 text-xs text-slate-500 whitespace-nowrap">
             ${escapeHtml(c.formulaText)}
@@ -603,7 +631,7 @@
           <td class="py-3 px-2.5 text-right text-emerald-700">${formatNum(sumBonus)}</td>
           <td class="py-3 px-2.5 text-right text-rose-600">${formatNum(sumDeduct)}</td>
           <td class="py-3 px-3 text-right text-slate-900 text-base">${formatNum(sumNet)}</td>
-          <td class="py-3 px-3" colspan="2"></td>
+          <td class="py-3 px-3" colspan="3"></td>
         </tr>
       `;
 
@@ -670,7 +698,8 @@
         paidLeave: 0,
         unpaidLeave: 0,
         bonus: 0,
-        deduct: 0
+        deduct: 0,
+        note: ''
       });
       saveDraft();
       renderAll();
@@ -814,7 +843,6 @@
                 }
                 emptyStreak = 0;
 
-                // Chỉ lấy tên, các thông số khác đặt mặc định về 0
                 emps.push({
                   name: rawName,
                   baseSalary: 0,
@@ -822,7 +850,8 @@
                   paidLeave: 0,
                   unpaidLeave: 0,
                   bonus: 0,
-                  deduct: 0
+                  deduct: 0,
+                  note: ''
                 });
               }
 
@@ -884,6 +913,7 @@
       pendingExportType = type;
       const labels = { excel: 'Xuất Excel (.xlsx)', pdf: 'Xuất PDF (.pdf)', png: 'Xuất Ảnh HD (.png)' };
       document.getElementById('preExportTitle').textContent = `Kiểm tra trước khi ${labels[type]}`;
+      document.getElementById('modalHideModeExport').checked = state.hideModeExport;
       document.getElementById('modalHideFormulaExport').checked = state.hideFormulaExport;
 
       const daysInMonth = getDaysInMonth(state.month, state.year);
@@ -914,6 +944,12 @@
       document.getElementById('preExportModal').classList.remove('hidden');
     }
 
+    document.getElementById('modalHideModeExport').addEventListener('change', function (e) {
+      state.hideModeExport = e.target.checked;
+      document.getElementById('hideModeExport').checked = state.hideModeExport;
+      saveDraft();
+    });
+
     document.getElementById('modalHideFormulaExport').addEventListener('change', function (e) {
       state.hideFormulaExport = e.target.checked;
       document.getElementById('hideFormulaExport').checked = state.hideFormulaExport;
@@ -928,7 +964,7 @@
       else if (type === 'png') await exportPNG();
     });
 
-    // --- Xuất Excel (ExcelJS: Đóng khung, bật lưới ô, Ngày công = $D$2 - Nghỉ phép) ---
+    // --- Xuất Excel (ExcelJS: Tự động tính vị trí cột khi ẩn/hiện Chế độ & Cách tính) ---
     async function exportExcel() {
       try {
         showToast('Đang tạo file Excel...');
@@ -937,11 +973,47 @@
           views: [{ showGridLines: true }]
         });
 
+        const hideMode = state.hideModeExport;
         const hideFormula = state.hideFormulaExport;
         const daysInMonth = getDaysInMonth(state.month, state.year);
         const stdDays = getStandardWorkdays(state.month, state.year);
-        const lastColIdx = hideFormula ? 10 : 11;
 
+        // Định nghĩa danh sách cột động
+        const cols = [
+          { key: 'stt', title: 'STT', width: 6, align: 'center' },
+          { key: 'name', title: 'Họ và tên', width: 22, align: 'left' },
+          { key: 'base', title: 'Lương CB (tr)', width: 13, align: 'right', numFmt: '#,##0.##' }
+        ];
+        if (!hideMode) {
+          cols.push({ key: 'mode', title: 'Chế độ', width: 12, align: 'center' });
+        }
+        cols.push(
+          { key: 'paidLeave', title: 'Nghỉ phép', width: 10, align: 'center', numFmt: '#,##0.##' },
+          { key: 'workDays', title: 'Ngày công', width: 10, align: 'center', numFmt: '#,##0.##' },
+          { key: 'unpaidLeave', title: 'K.phép (-1tr)', width: 13, align: 'center', numFmt: '#,##0.##' },
+          { key: 'bonus', title: 'Phụ cấp (tr)', width: 13, align: 'right', numFmt: '#,##0.##' },
+          { key: 'deduct', title: 'Tạm ứng (tr)', width: 13, align: 'right', numFmt: '#,##0.##' },
+          { key: 'net', title: 'Thực lãnh (tr)', width: 15, align: 'right', numFmt: '#,##0.##' },
+          { key: 'note', title: 'Ghi chú', width: 22, align: 'left' }
+        );
+        if (!hideFormula) {
+          cols.push({ key: 'formula', title: 'Cách tính', width: 32, align: 'left' });
+        }
+
+        const idxOf = (key) => cols.findIndex((c) => c.key === key) + 1;
+        const letterOf = (key) => colNumToLetter(idxOf(key));
+
+        const lastColIdx = cols.length;
+        const baseL = letterOf('base');
+        const paidL = letterOf('paidLeave');
+        const workL = letterOf('workDays');
+        const unpaidL = letterOf('unpaidLeave');
+        const bonusL = letterOf('bonus');
+        const deductL = letterOf('deduct');
+        const netIdx = idxOf('net');
+        const netL = letterOf('net');
+
+        // Dòng 1: Tiêu đề
         ws.mergeCells(1, 1, 1, lastColIdx);
         const titleCell = ws.getCell('A1');
         titleCell.value = `BẢNG TÍNH LƯƠNG THÁNG ${String(state.month).padStart(2, '0')}/${state.year} (ĐVT: Triệu đồng)`;
@@ -949,6 +1021,7 @@
         titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
         ws.getRow(1).height = 28;
 
+        // Dòng 2: Thông số ngày công
         ws.getCell('A2').value = 'Kỳ lương:';
         ws.getCell('B2').value = new Date(state.year, state.month - 1, 1);
         ws.getCell('B2').numFmt = 'mm/yyyy';
@@ -967,11 +1040,9 @@
         });
         ws.getRow(2).height = 22;
 
-        const headers = ['STT', 'Họ và tên', 'Lương CB (tr)', 'Chế độ', 'Nghỉ phép', 'Ngày công', 'K.phép (-1tr)', 'Phụ cấp (tr)', 'Tạm ứng (tr)', 'Thực lãnh (tr)'];
-        if (!hideFormula) headers.push('Cách tính');
-
+        // Dòng 4: Header
         const headerRow = ws.getRow(4);
-        headerRow.values = headers;
+        headerRow.values = cols.map((c) => c.title);
         headerRow.height = 26;
 
         const thinBorder = {
@@ -988,6 +1059,7 @@
           cell.border = thinBorder;
         });
 
+        // Dòng 5+: Dữ liệu nhân viên
         const startRow = 5;
         let sumBase = 0, sumPaidLeave = 0, sumUnpaidLeave = 0, sumBonus = 0, sumDeduct = 0, sumNet = 0;
 
@@ -1001,54 +1073,46 @@
           sumDeduct += c.deduct;
           sumNet += c.net;
 
-          // C: Lương CB, E: Nghỉ phép, F: Ngày công (=$D$2-E), G: Không phép (-1tr), H: Phụ cấp, I: Tạm ứng
-          const workDaysCell = emp.mode === 'fixed'
-            ? ''
-            : { formula: `$D$2-E${r}`, result: c.days };
-
           const netFormula = emp.mode === 'fixed'
-            ? `C${r}+H${r}-I${r}-G${r}*1`
-            : `ROUNDUP((C${r}/$F$2)*F${r},2)+H${r}-I${r}-G${r}*1`;
+            ? `${baseL}${r}+${bonusL}${r}-${deductL}${r}-${unpaidL}${r}*1`
+            : `ROUNDUP((${baseL}${r}/$F$2)*${workL}${r},2)+${bonusL}${r}-${deductL}${r}-${unpaidL}${r}*1`;
 
-          const rowVals = [
-            idx + 1,
-            emp.name || '',
-            c.base,
-            emp.mode === 'fixed' ? 'Cố định' : 'Theo công',
-            emp.mode === 'fixed' ? '' : c.paidLeave,
-            workDaysCell,
-            c.unpaidLeave,
-            c.bonus,
-            c.deduct,
-            { formula: netFormula, result: c.net }
-          ];
-          if (!hideFormula) rowVals.push(c.formulaText);
+          const valMap = {
+            stt: idx + 1,
+            name: emp.name || '',
+            base: c.base,
+            mode: emp.mode === 'fixed' ? 'Cố định' : 'Theo công',
+            paidLeave: c.paidLeave,
+            workDays: { formula: `$D$2-${paidL}${r}`, result: c.days },
+            unpaidLeave: c.unpaidLeave,
+            bonus: c.bonus,
+            deduct: c.deduct,
+            net: { formula: netFormula, result: c.net },
+            note: emp.note || '',
+            formula: c.formulaText
+          };
 
           const row = ws.getRow(r);
-          row.values = rowVals;
+          row.values = cols.map((col) => valMap[col.key]);
           row.height = 22;
 
           row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
             if (colNumber > lastColIdx) return;
-            cell.font = {
-              name: 'Arial',
-              size: 10,
-              bold: colNumber === 6 || colNumber === 10 || (colNumber === 7 && c.unpaidLeave > 0),
-              color: colNumber === 7 && c.unpaidLeave > 0 ? { argb: 'FFBE123C' } : (colNumber === 6 ? { argb: 'FF1D4ED8' } : { argb: 'FF0F172A' })
-            };
+            const colDef = cols[colNumber - 1];
             cell.border = thinBorder;
             if (idx % 2 === 1) {
               cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
             }
-            if ([1, 4, 5, 6, 7].includes(colNumber)) {
-              cell.alignment = { horizontal: 'center', vertical: 'middle' };
-              if ([5, 6, 7].includes(colNumber)) cell.numFmt = '#,##0.##';
-            } else if (colNumber === 2 || colNumber === 11) {
-              cell.alignment = { horizontal: 'left', vertical: 'middle' };
-            } else {
-              cell.alignment = { horizontal: 'right', vertical: 'middle' };
-              cell.numFmt = '#,##0.##';
-            }
+            cell.alignment = { horizontal: colDef.align, vertical: 'middle' };
+            if (colDef.numFmt) cell.numFmt = colDef.numFmt;
+
+            let fontColor = 'FF0F172A';
+            let isBold = false;
+            if (colDef.key === 'workDays') { fontColor = 'FF1D4ED8'; isBold = true; }
+            else if (colDef.key === 'unpaidLeave' && c.unpaidLeave > 0) { fontColor = 'FFBE123C'; isBold = true; }
+            else if (colDef.key === 'net') { isBold = true; }
+
+            cell.font = { name: 'Arial', size: 10, bold: isBold, color: { argb: fontColor } };
           });
         });
 
@@ -1056,27 +1120,29 @@
         const totalRowIdx = lastDataRow + 1;
         const hasAdj = state.adjustments && state.adjustments.length > 0;
 
-        const totalVals = [
-          '',
-          hasAdj ? `TỔNG LƯƠNG NV (${state.employees.length} NV)` : `TỔNG CỘNG (${state.employees.length} NV)`,
-          { formula: `SUM(C${startRow}:C${lastDataRow})`, result: Math.round(sumBase * 100) / 100 },
-          '',
-          { formula: `SUM(E${startRow}:E${lastDataRow})`, result: Math.round(sumPaidLeave * 100) / 100 },
-          '',
-          { formula: `SUM(G${startRow}:G${lastDataRow})`, result: Math.round(sumUnpaidLeave * 100) / 100 },
-          { formula: `SUM(H${startRow}:H${lastDataRow})`, result: Math.round(sumBonus * 100) / 100 },
-          { formula: `SUM(I${startRow}:I${lastDataRow})`, result: Math.round(sumDeduct * 100) / 100 },
-          { formula: `SUM(J${startRow}:J${lastDataRow})`, result: Math.round(sumNet * 100) / 100 }
-        ];
-        if (!hideFormula) totalVals.push('');
+        const totalMap = {
+          stt: '',
+          name: hasAdj ? `TỔNG LƯƠNG NV (${state.employees.length} NV)` : `TỔNG CỘNG (${state.employees.length} NV)`,
+          base: { formula: `SUM(${baseL}${startRow}:${baseL}${lastDataRow})`, result: Math.round(sumBase * 100) / 100 },
+          mode: '',
+          paidLeave: { formula: `SUM(${paidL}${startRow}:${paidL}${lastDataRow})`, result: Math.round(sumPaidLeave * 100) / 100 },
+          workDays: '',
+          unpaidLeave: { formula: `SUM(${unpaidL}${startRow}:${unpaidL}${lastDataRow})`, result: Math.round(sumUnpaidLeave * 100) / 100 },
+          bonus: { formula: `SUM(${bonusL}${startRow}:${bonusL}${lastDataRow})`, result: Math.round(sumBonus * 100) / 100 },
+          deduct: { formula: `SUM(${deductL}${startRow}:${deductL}${lastDataRow})`, result: Math.round(sumDeduct * 100) / 100 },
+          net: { formula: `SUM(${netL}${startRow}:${netL}${lastDataRow})`, result: Math.round(sumNet * 100) / 100 },
+          note: '',
+          formula: ''
+        };
 
         const totalRow = ws.getRow(totalRowIdx);
-        totalRow.values = totalVals;
+        totalRow.values = cols.map((col) => totalMap[col.key]);
         totalRow.height = 25;
 
         totalRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
           if (colNumber > lastColIdx) return;
-          cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: (!hasAdj && colNumber === 10) ? 'FF1D4ED8' : 'FF0F172A' } };
+          const colDef = cols[colNumber - 1];
+          cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: (!hasAdj && colDef.key === 'net') ? 'FF1D4ED8' : 'FF0F172A' } };
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
           cell.border = {
             top: { style: 'medium', color: { argb: 'FF334155' } },
@@ -1084,17 +1150,11 @@
             bottom: { style: hasAdj ? 'thin' : 'double', color: { argb: 'FF0F172A' } },
             right: { style: 'thin', color: { argb: 'FF94A3B8' } }
           };
-          if (colNumber === 2) {
-            cell.alignment = { horizontal: 'left', vertical: 'middle' };
-          } else if (colNumber === 5 || colNumber === 7) {
-            cell.alignment = { horizontal: 'center', vertical: 'middle' };
-            cell.numFmt = '#,##0.##';
-          } else if ([3, 8, 9, 10].includes(colNumber)) {
-            cell.alignment = { horizontal: 'right', vertical: 'middle' };
-            cell.numFmt = '#,##0.##';
-          }
+          cell.alignment = { horizontal: colDef.align, vertical: 'middle' };
+          if (colDef.numFmt && colDef.key !== 'workDays') cell.numFmt = colDef.numFmt;
         });
 
+        // Các dòng ghi chú +/- vào tổng lương
         if (hasAdj) {
           let curRow = totalRowIdx;
           state.adjustments.forEach((adj) => {
@@ -1103,22 +1163,26 @@
             const signedAmt = isSub ? -Math.abs(parseVNNumber(adj.amount)) : Math.abs(parseVNNumber(adj.amount));
             const label = `${isSub ? '[-]' : '[+]'} ${adj.note || (isSub ? 'Khấu trừ khác' : 'Cộng thêm khác')}`;
 
-            const adjVals = [isSub ? '-' : '+', label, '', '', '', '', '', '', '', signedAmt];
-            if (!hideFormula) adjVals.push('');
+            const adjVals = cols.map((col) => {
+              if (col.key === 'stt') return isSub ? '-' : '+';
+              if (col.key === 'name') return label;
+              if (col.key === 'net') return signedAmt;
+              return '';
+            });
 
             const rObj = ws.getRow(curRow);
             rObj.values = adjVals;
             rObj.height = 22;
 
-            ws.mergeCells(curRow, 2, curRow, 9);
+            ws.mergeCells(curRow, 2, curRow, netIdx - 1);
             rObj.eachCell({ includeEmpty: true }, (cell, colNumber) => {
               if (colNumber > lastColIdx) return;
               cell.border = thinBorder;
               cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isSub ? 'FFFFF1F2' : 'FFECFDF5' } };
-              cell.font = { name: 'Arial', size: 10, bold: colNumber === 1 || colNumber === 10, color: { argb: isSub ? 'FFBE123C' : 'FF047857' } };
+              cell.font = { name: 'Arial', size: 10, bold: colNumber === 1 || colNumber === netIdx, color: { argb: isSub ? 'FFBE123C' : 'FF047857' } };
               if (colNumber === 1) cell.alignment = { horizontal: 'center', vertical: 'middle' };
               else if (colNumber === 2) cell.alignment = { horizontal: 'left', vertical: 'middle' };
-              else if (colNumber === 10) {
+              else if (colNumber === netIdx) {
                 cell.alignment = { horizontal: 'right', vertical: 'middle' };
                 cell.numFmt = '+#,##0.##;-#,##0.##;0';
               }
@@ -1129,17 +1193,20 @@
           const grandRowIdx = lastAdjRow + 1;
           const grandTotal = Math.round((sumNet + calcAdjustmentsTotal()) * 100) / 100;
 
-          const grandVals = ['', 'TỔNG LƯƠNG CUỐI CÙNG', '', '', '', '', '', '', '', { formula: `SUM(J${totalRowIdx}:J${lastAdjRow})`, result: grandTotal }];
-          if (!hideFormula) grandVals.push('');
+          const grandVals = cols.map((col) => {
+            if (col.key === 'name') return 'TỔNG LƯƠNG CUỐI CÙNG';
+            if (col.key === 'net') return { formula: `SUM(${netL}${totalRowIdx}:${netL}${lastAdjRow})`, result: grandTotal };
+            return '';
+          });
 
           const gRow = ws.getRow(grandRowIdx);
           gRow.values = grandVals;
           gRow.height = 28;
-          ws.mergeCells(grandRowIdx, 2, grandRowIdx, 9);
+          ws.mergeCells(grandRowIdx, 2, grandRowIdx, netIdx - 1);
 
           gRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
             if (colNumber > lastColIdx) return;
-            cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: colNumber === 10 ? 'FF1D4ED8' : 'FF0F172A' } };
+            cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: colNumber === netIdx ? 'FF1D4ED8' : 'FF0F172A' } };
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
             cell.border = {
               top: { style: 'medium', color: { argb: 'FF1E3A8A' } },
@@ -1148,22 +1215,21 @@
               right: { style: 'thin', color: { argb: 'FF94A3B8' } }
             };
             if (colNumber === 2) cell.alignment = { horizontal: 'left', vertical: 'middle' };
-            else if (colNumber === 10) {
+            else if (colNumber === netIdx) {
               cell.alignment = { horizontal: 'right', vertical: 'middle' };
               cell.numFmt = '#,##0.##';
             }
           });
         }
 
-        const widths = [6, 22, 13, 12, 10, 10, 13, 13, 13, 15, 32];
-        widths.slice(0, lastColIdx).forEach((w, i) => {
-          ws.getColumn(i + 1).width = w;
+        cols.forEach((col, i) => {
+          ws.getColumn(i + 1).width = col.width;
         });
 
         const buffer = await wb.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const filename = `Bang_Luong_T${String(state.month).padStart(2, '0')}_${state.year}.xlsx`;
-        openExportReadyModal(blob, filename, 'File Excel (.xlsx) đã đóng khung đầy đủ, Ngày công tự trừ Nghỉ phép và công thức sống.', false);
+        openExportReadyModal(blob, filename, 'File Excel (.xlsx) đã đóng khung đầy đủ, có cột Ghi chú và công thức sống.', false);
       } catch (err) {
         console.error(err);
         showToast('Có lỗi khi tạo file Excel.');
@@ -1174,8 +1240,10 @@
     function buildPrintHtml() {
       const daysInMonth = getDaysInMonth(state.month, state.year);
       const stdDays = getStandardWorkdays(state.month, state.year);
+      const hideMode = state.hideModeExport;
       const hideFormula = state.hideFormulaExport;
       const hasAdj = state.adjustments && state.adjustments.length > 0;
+      const adjColspan = hideMode ? 7 : 8;
 
       let sumBase = 0, sumPaidLeave = 0, sumUnpaidLeave = 0, sumBonus = 0, sumDeduct = 0, sumNet = 0;
       const rowsHtml = state.employees.map((emp, idx) => {
@@ -1192,13 +1260,14 @@
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${idx + 1}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;font-weight:600;">${escapeHtml(emp.name)}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;">${formatNum(c.base)}</td>
-            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${emp.mode === 'fixed' ? 'Cố định' : 'Theo công'}</td>
-            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#b45309;">${emp.mode === 'fixed' ? '-' : (c.paidLeave ? formatNum(c.paidLeave) : '-')}</td>
-            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#1d4ed8;">${emp.mode === 'fixed' ? '-' : formatNum(c.days)}</td>
+            ${hideMode ? '' : `<td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${emp.mode === 'fixed' ? 'Cố định' : 'Theo công'}</td>`}
+            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#b45309;">${c.paidLeave ? formatNum(c.paidLeave) : '-'}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#1d4ed8;">${formatNum(c.days)}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;color:#be123c;">${c.unpaidLeave ? formatNum(c.unpaidLeave) : '-'}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;color:#047857;">${c.bonus ? formatNum(c.bonus) : '-'}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;color:#be123c;">${c.deduct ? formatNum(c.deduct) : '-'}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;font-weight:700;color:#0f172a;">${formatNum(c.net)}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px;text-align:left;color:#334155;">${escapeHtml(emp.note || '')}</td>
             ${hideFormula ? '' : `<td style="border:1px solid #cbd5e1;padding:8px;font-size:12px;color:#475569;">${escapeHtml(c.formulaText)}</td>`}
           </tr>
         `;
@@ -1215,8 +1284,9 @@
           return `
             <tr style="background:${bg};color:${color};font-weight:600;">
               <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;font-weight:700;">${isSub ? '-' : '+'}</td>
-              <td colspan="8" style="border:1px solid #cbd5e1;padding:8px;text-align:left;">${escapeHtml(adj.note || (isSub ? 'Khấu trừ khác' : 'Cộng thêm khác'))}</td>
+              <td colspan="${adjColspan}" style="border:1px solid #cbd5e1;padding:8px;text-align:left;">${escapeHtml(adj.note || (isSub ? 'Khấu trừ khác' : 'Cộng thêm khác'))}</td>
               <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;font-weight:700;">${signedStr}</td>
+              <td style="border:1px solid #cbd5e1;padding:8px;"></td>
               ${hideFormula ? '' : `<td style="border:1px solid #cbd5e1;padding:8px;"></td>`}
             </tr>
           `;
@@ -1239,13 +1309,14 @@
                 <th style="border:1px solid #1e293b;padding:10px 6px;width:40px;">STT</th>
                 <th style="border:1px solid #1e293b;padding:10px 8px;text-align:left;">Họ và tên</th>
                 <th style="border:1px solid #1e293b;padding:10px 8px;text-align:right;">Lương CB</th>
-                <th style="border:1px solid #1e293b;padding:10px 6px;">Chế độ</th>
+                ${hideMode ? '' : `<th style="border:1px solid #1e293b;padding:10px 6px;">Chế độ</th>`}
                 <th style="border:1px solid #1e293b;padding:10px 6px;">Nghỉ phép</th>
                 <th style="border:1px solid #1e293b;padding:10px 6px;">Ngày công</th>
                 <th style="border:1px solid #1e293b;padding:10px 6px;">K.phép (-1tr)</th>
                 <th style="border:1px solid #1e293b;padding:10px 8px;text-align:right;">Phụ cấp</th>
                 <th style="border:1px solid #1e293b;padding:10px 8px;text-align:right;">Tạm ứng</th>
                 <th style="border:1px solid #1e293b;padding:10px 8px;text-align:right;">Thực lãnh</th>
+                <th style="border:1px solid #1e293b;padding:10px 8px;text-align:left;">Ghi chú</th>
                 ${hideFormula ? '' : `<th style="border:1px solid #1e293b;padding:10px 8px;text-align:left;">Cách tính</th>`}
               </tr>
             </thead>
@@ -1255,21 +1326,23 @@
                 <td style="border:1px solid #94a3b8;padding:10px 6px;"></td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;">${hasAdj ? 'TỔNG LƯƠNG NHÂN VIÊN' : 'TỔNG CỘNG (triệu)'}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;">${formatNum(sumBase)}</td>
-                <td style="border:1px solid #94a3b8;padding:10px 6px;"></td>
+                ${hideMode ? '' : `<td style="border:1px solid #94a3b8;padding:10px 6px;"></td>`}
                 <td style="border:1px solid #94a3b8;padding:10px 6px;text-align:center;color:#b45309;">${formatNum(sumPaidLeave)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 6px;"></td>
                 <td style="border:1px solid #94a3b8;padding:10px 6px;text-align:center;color:#be123c;">${formatNum(sumUnpaidLeave)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;color:#047857;">${formatNum(sumBonus)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;color:#be123c;">${formatNum(sumDeduct)}</td>
                 <td style="border:1px solid #94a3b8;padding:10px 8px;text-align:right;color:${hasAdj ? '#0f172a' : '#1d4ed8'};font-size:${hasAdj ? '14px' : '15px'};">${formatNum(sumNet)}</td>
+                <td style="border:1px solid #94a3b8;padding:10px 8px;"></td>
                 ${hideFormula ? '' : `<td style="border:1px solid #94a3b8;padding:10px 8px;"></td>`}
               </tr>
               ${adjRowsHtml}
               ${hasAdj ? `
                 <tr style="background:#dbeafe;font-weight:800;">
                   <td style="border:1px solid #64748b;padding:11px 6px;"></td>
-                  <td colspan="8" style="border:1px solid #64748b;padding:11px 8px;text-align:left;color:#0f172a;">TỔNG LƯƠNG CUỐI CÙNG (triệu)</td>
+                  <td colspan="${adjColspan}" style="border:1px solid #64748b;padding:11px 8px;text-align:left;color:#0f172a;">TỔNG LƯƠNG CUỐI CÙNG (triệu)</td>
                   <td style="border:1px solid #64748b;padding:11px 8px;text-align:right;color:#1d4ed8;font-size:16px;">${formatNum(grandTotal)}</td>
+                  <td style="border:1px solid #64748b;padding:11px 8px;"></td>
                   ${hideFormula ? '' : `<td style="border:1px solid #64748b;padding:11px 8px;"></td>`}
                 </tr>
               ` : ''}
@@ -1410,6 +1483,11 @@
         saveDraft();
         renderAll();
       }
+    });
+
+    document.getElementById('hideModeExport').addEventListener('change', function (e) {
+      state.hideModeExport = e.target.checked;
+      saveDraft();
     });
 
     document.getElementById('hideFormulaExport').addEventListener('change', function (e) {
