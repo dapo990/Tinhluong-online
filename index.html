@@ -70,7 +70,7 @@
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
           </svg>
-          <span>Nhập Excel (Tên)</span>
+          <span>Nhập Excel</span>
           <input type="file" id="excelFileInput" class="hidden" />
         </label>
         <button id="btnClearAll" type="button" class="inline-flex items-center gap-1.5 bg-slate-700 hover:bg-rose-600 text-slate-200 hover:text-white text-sm font-medium px-3 py-2 rounded-lg transition">
@@ -168,14 +168,14 @@
       </div>
       <h2 class="text-lg font-bold text-slate-800">Bảng lương đang trống</h2>
       <p class="text-sm text-slate-500 max-w-md mx-auto mt-1.5">
-        Để bảo mật tuyệt đối, công cụ không lưu sẵn dữ liệu mẫu. Bấm nhập Excel để lấy danh sách STT & Tên nhân viên hoặc thêm thủ công.
+        Để bảo mật tuyệt đối, công cụ không lưu sẵn dữ liệu mẫu. Bấm nhập Excel để chọn các cột (STT, Tên, Lương CB, Tạm ứng) hoặc thêm thủ công.
       </p>
       <div class="mt-6 flex flex-wrap justify-center gap-3">
         <button type="button" onclick="document.getElementById('excelFileInput').click()" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2.5 rounded-lg shadow transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
           </svg>
-          Nhập STT & Tên từ Excel
+          Nhập dữ liệu từ Excel
         </button>
         <button type="button" onclick="addEmployee()" class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-medium px-5 py-2.5 rounded-lg transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -250,12 +250,105 @@
   <div id="sheetPickerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
       <div class="px-5 py-4 bg-slate-800 text-white flex items-center justify-between">
-        <h3 class="font-bold text-base">Chọn danh sách nhân viên cần nhập</h3>
+        <h3 class="font-bold text-base">Chọn bảng dữ liệu cần nhập</h3>
         <button type="button" onclick="closeModal('sheetPickerModal')" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
       </div>
       <div class="p-4">
-        <p class="text-xs text-slate-500 mb-3">Tìm thấy nhiều bảng trong file Excel. Chọn bảng để lấy STT & Họ tên (mới nhất xếp trên):</p>
+        <p class="text-xs text-slate-500 mb-3">Tìm thấy nhiều bảng trong file Excel. Chọn bảng để chọn cột (STT, Tên, Lương CB, Tạm ứng) nhập vào:</p>
         <div id="sheetPickerList" class="space-y-2 max-h-72 overflow-y-auto ios-scroll"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 1B: Chọn cột nhập từ Excel (STT, Tên, Lương CB, Tạm ứng) -->
+  <div id="importColumnModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-slate-800 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-bold text-base">Chọn cột nhập từ Excel</h3>
+          <p id="importModalSubtitle" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeModal('importColumnModal')" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto ios-scroll">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Dòng tiêu đề trong file</label>
+            <select id="importHeaderRowSelect" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-slate-50 text-sm font-medium focus:border-blue-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Đơn vị tiền (Lương CB / Tạm ứng)</label>
+            <select id="impUnitMode" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-slate-50 text-sm font-medium focus:border-blue-500 focus:outline-none">
+              <option value="million">Triệu đồng (giữ nguyên, VD: 8 → 8)</option>
+              <option value="vnd">VNĐ (tự chia 1.000.000, VD: 8.000.000 → 8)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 sm:p-4">
+          <div class="text-xs font-semibold text-slate-500 uppercase">Chọn các cột muốn nhập & ghép cột tương ứng</div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white border border-slate-200 rounded-lg p-2.5">
+            <label class="sm:col-span-4 flex items-center gap-2 cursor-pointer select-none font-semibold text-sm text-slate-800">
+              <input type="checkbox" id="impChkStt" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>STT</span>
+            </label>
+            <select id="impColStt" class="sm:col-span-8 w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-slate-50 text-sm focus:border-blue-500 focus:outline-none"></select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white border border-slate-200 rounded-lg p-2.5">
+            <label class="sm:col-span-4 flex items-center gap-2 cursor-pointer select-none font-semibold text-sm text-slate-800">
+              <input type="checkbox" id="impChkName" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Họ và tên</span>
+            </label>
+            <select id="impColName" class="sm:col-span-8 w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-slate-50 text-sm focus:border-blue-500 focus:outline-none"></select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white border border-slate-200 rounded-lg p-2.5">
+            <label class="sm:col-span-4 flex items-center gap-2 cursor-pointer select-none font-semibold text-sm text-slate-800">
+              <input type="checkbox" id="impChkBase" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Lương CB (tr)</span>
+            </label>
+            <select id="impColBase" class="sm:col-span-8 w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-slate-50 text-sm focus:border-blue-500 focus:outline-none"></select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white border border-slate-200 rounded-lg p-2.5">
+            <label class="sm:col-span-4 flex items-center gap-2 cursor-pointer select-none font-semibold text-sm text-slate-800">
+              <input type="checkbox" id="impChkDeduct" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Tạm ứng (tr)</span>
+            </label>
+            <select id="impColDeduct" class="sm:col-span-8 w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-slate-50 text-sm focus:border-blue-500 focus:outline-none"></select>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Xem trước dữ liệu nhập</span>
+            <span id="importPreviewCount" class="text-xs font-semibold text-blue-700"></span>
+          </div>
+          <div class="border border-slate-200 rounded-lg overflow-x-auto ios-scroll">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2 px-2.5 text-center w-14">STT</th>
+                  <th class="py-2 px-2.5">Họ và tên</th>
+                  <th class="py-2 px-2.5 text-right">Lương CB (tr)</th>
+                  <th class="py-2 px-2.5 text-right">Tạm ứng (tr)</th>
+                </tr>
+              </thead>
+              <tbody id="importPreviewBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <button type="button" id="btnBackToSheetPicker" class="hidden px-3.5 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-200 transition">← Chọn bảng khác</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeModal('importColumnModal')" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-200 transition">Hủy</button>
+          <button type="button" id="btnConfirmImport" class="px-5 py-2 rounded-lg text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow transition">Nhập vào bảng</button>
+        </div>
       </div>
     </div>
   </div>
@@ -513,6 +606,7 @@
             state.hideModeExport = parsed.hideModeExport !== undefined ? parsed.hideModeExport : true;
             state.hideFormulaExport = parsed.hideFormulaExport !== undefined ? parsed.hideFormulaExport : true;
             state.employees = parsed.employees.map((e) => ({
+              stt: '',
               paidLeave: 0,
               unpaidLeave: 0,
               note: '',
@@ -527,6 +621,13 @@
       } catch (e) {
         console.warn('Lỗi đọc localStorage:', e);
       }
+    }
+
+    function getEmpStt(emp, idx) {
+      if (emp && emp.stt !== undefined && emp.stt !== null && String(emp.stt).trim() !== '') {
+        return emp.stt;
+      }
+      return idx + 1;
     }
 
     // --- Render giao diện ---
@@ -574,7 +675,7 @@
         tr.dataset.row = String(idx);
         tr.className = `${rowBg} hover:bg-blue-50/40 transition`;
         tr.innerHTML = `
-          <td class="py-2 px-2.5 text-center text-slate-500 font-medium">${idx + 1}</td>
+          <td class="py-2 px-2.5 text-center text-slate-500 font-medium">${escapeHtml(getEmpStt(emp, idx))}</td>
           <td class="py-2 px-2 sticky-name-col ${idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}">
             <input type="text" value="${escapeHtml(emp.name)}" placeholder="Nhập họ tên"
               onchange="updateField(${idx}, 'name', this.value)"
@@ -760,6 +861,7 @@
     // --- Thao tác dữ liệu nhân viên ---
     function addEmployee() {
       state.employees.push({
+        stt: '',
         name: '',
         baseSalary: 0,
         mode: 'workday',
@@ -844,7 +946,13 @@
       renderAll();
     }
 
-    // --- Nhập Excel: CHỈ lấy STT & Tên nhân viên ---
+    // --- Nhập Excel: Cho phép chọn các cột (STT, Tên, Lương CB, Tạm ứng) ---
+    let importState = {
+      tables: [],
+      currentTable: null,
+      hasMultipleTables: false
+    };
+
     document.getElementById('excelFileInput').addEventListener('change', function (e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -853,13 +961,15 @@
         try {
           const data = new Uint8Array(evt.target.result);
           const workbook = XLSX.read(data, { type: 'array' });
-          const detectedTables = extractNameListsFromExcel(workbook);
+          const detectedTables = extractTablesFromExcel(workbook);
 
           if (detectedTables.length === 0) {
-            showToast('Không tìm thấy cột Tên nhân viên trong file Excel.');
+            showToast('Không tìm thấy dữ liệu trong file Excel.');
           } else if (detectedTables.length === 1) {
-            applyImportedTable(detectedTables[0]);
+            importState = { tables: detectedTables, currentTable: detectedTables[0], hasMultipleTables: false };
+            openImportColumnModal(detectedTables[0], false);
           } else {
+            importState = { tables: detectedTables, currentTable: null, hasMultipleTables: true };
             openSheetPicker(detectedTables);
           }
         } catch (err) {
@@ -882,7 +992,11 @@
         .trim();
     }
 
-    function extractNameListsFromExcel(workbook) {
+    function isNameHeader(h) {
+      return h === 'ten' || h === 'ho ten' || h === 'ho va ten' || h === 'ho & ten' || h === 'nhan vien' || h === 'ten nhan vien' || h === 'ten nv';
+    }
+
+    function extractTablesFromExcel(workbook) {
       const tables = [];
 
       workbook.SheetNames.forEach((sheetName) => {
@@ -890,11 +1004,12 @@
         const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
         if (!rows || rows.length === 0) return;
 
+        let foundInSheet = false;
         for (let r = 0; r < rows.length; r++) {
           const row = rows[r] || [];
           for (let c = 0; c < row.length; c++) {
             const h = normalizeHeader(row[c]);
-            if (h === 'ten' || h === 'ho ten' || h === 'ho va ten' || h === 'nhan vien' || h === 'ten nhan vien') {
+            if (isNameHeader(h)) {
               let titleText = sheetName;
               let detectedMonth = null;
               let detectedYear = null;
@@ -913,13 +1028,12 @@
                 }
               }
 
-              const emps = [];
+              let approxCount = 0;
               let emptyStreak = 0;
               for (let rr = r + 1; rr < rows.length; rr++) {
                 const dataRow = rows[rr] || [];
                 const rawName = String(dataRow[c] || '').trim();
                 const normName = normalizeHeader(rawName);
-
                 if (!rawName) {
                   emptyStreak++;
                   if (emptyStreak >= 2) break;
@@ -929,30 +1043,49 @@
                   break;
                 }
                 emptyStreak = 0;
-
-                emps.push({
-                  name: rawName,
-                  baseSalary: 0,
-                  mode: 'workday',
-                  paidLeave: 0,
-                  unpaidLeave: 0,
-                  bonus: 0,
-                  deduct: 0,
-                  note: ''
-                });
+                approxCount++;
               }
 
-              if (emps.length > 0) {
+              if (approxCount > 0) {
+                foundInSheet = true;
                 tables.push({
-                  label: `${titleText} (${emps.length} NV)`,
+                  label: `${titleText} (${approxCount} NV)`,
                   sheetName,
                   month: detectedMonth,
                   year: detectedYear,
                   sortScore: (detectedYear || 2000) * 100 + (detectedMonth || 0),
-                  employees: emps
+                  rows,
+                  headerRowIdx: r,
+                  defaultNameCol: c
                 });
               }
             }
+          }
+        }
+
+        if (!foundInSheet) {
+          let fallbackHeaderRow = -1;
+          for (let r = 0; r < Math.min(rows.length, 25); r++) {
+            const nonEmpty = (rows[r] || []).filter((cell) => String(cell ?? '').trim() !== '').length;
+            if (nonEmpty >= 2) {
+              fallbackHeaderRow = r;
+              break;
+            }
+          }
+          if (fallbackHeaderRow === -1) {
+            fallbackHeaderRow = rows.findIndex((row) => (row || []).some((cell) => String(cell ?? '').trim() !== ''));
+          }
+          if (fallbackHeaderRow >= 0 && fallbackHeaderRow < rows.length - 1) {
+            tables.push({
+              label: `${sheetName} (Chọn cột thủ công)`,
+              sheetName,
+              month: null,
+              year: null,
+              sortScore: 200000,
+              rows,
+              headerRowIdx: fallbackHeaderRow,
+              defaultNameCol: -1
+            });
           }
         }
       });
@@ -977,19 +1110,298 @@
         `;
         btn.onclick = () => {
           closeModal('sheetPickerModal');
-          applyImportedTable(tbl);
+          openImportColumnModal(tbl, true);
         };
         list.appendChild(btn);
       });
       document.getElementById('sheetPickerModal').classList.remove('hidden');
     }
 
-    function applyImportedTable(tbl) {
-      state.employees = tbl.employees;
+    function detectImportColumns(headerRow, preferredNameCol) {
+      let sttCol = -1;
+      let nameCol = preferredNameCol !== undefined && preferredNameCol >= 0 ? preferredNameCol : -1;
+      let baseCol = -1;
+      let deductCol = -1;
+
+      (headerRow || []).forEach((cell, idx) => {
+        const h = normalizeHeader(cell);
+        if (!h) return;
+        if (sttCol === -1 && (h === 'stt' || h === 'so tt' || h === 'tt' || h === 'no' || h === 'so thu tu')) {
+          sttCol = idx;
+        }
+        if (nameCol === -1 && isNameHeader(h)) {
+          nameCol = idx;
+        }
+        if (baseCol === -1 && (h === 'luong' || h === 'muc luong' || h === 'lcb' || h.includes('luong cb') || h.includes('luong co ban') || h.includes('luong chinh'))) {
+          baseCol = idx;
+        }
+        if (deductCol === -1 && (h === 'ung' || h.includes('tam ung') || h.includes('ung luong') || h.includes('tru ung'))) {
+          deductCol = idx;
+        }
+      });
+
+      return { sttCol, nameCol, baseCol, deductCol };
+    }
+
+    function openImportColumnModal(tbl, hasMultipleTables) {
+      importState.currentTable = tbl;
+      importState.hasMultipleTables = !!hasMultipleTables;
+
+      document.getElementById('importModalSubtitle').textContent = `${tbl.label} • Sheet: ${tbl.sheetName}`;
+      const backBtn = document.getElementById('btnBackToSheetPicker');
+      if (hasMultipleTables) backBtn.classList.remove('hidden');
+      else backBtn.classList.add('hidden');
+
+      const headerSel = document.getElementById('importHeaderRowSelect');
+      headerSel.innerHTML = '';
+      const maxHeaderRow = Math.min(tbl.rows.length - 1, Math.max(24, tbl.headerRowIdx + 5));
+      for (let r = 0; r <= maxHeaderRow; r++) {
+        const row = tbl.rows[r] || [];
+        const previewCells = row.map((v) => String(v ?? '').trim()).filter(Boolean).slice(0, 4);
+        if (previewCells.length === 0 && r !== tbl.headerRowIdx) continue;
+        const opt = document.createElement('option');
+        opt.value = String(r);
+        opt.textContent = `Dòng ${r + 1}: ${previewCells.join(' | ').slice(0, 60) || '(trống)'}`;
+        if (r === tbl.headerRowIdx) opt.selected = true;
+        headerSel.appendChild(opt);
+      }
+      headerSel.value = String(tbl.headerRowIdx);
+
+      document.getElementById('impUnitMode').value = 'million';
+      populateImportColumnSelectors(tbl.headerRowIdx);
+      document.getElementById('importColumnModal').classList.remove('hidden');
+    }
+
+    function populateImportColumnSelectors(headerRowIdx) {
+      const tbl = importState.currentTable;
+      if (!tbl) return;
+      const rows = tbl.rows;
+      const headerRow = rows[headerRowIdx] || [];
+
+      let maxCols = headerRow.length;
+      for (let r = headerRowIdx + 1; r < Math.min(rows.length, headerRowIdx + 25); r++) {
+        maxCols = Math.max(maxCols, (rows[r] || []).length);
+      }
+
+      const detected = detectImportColumns(
+        headerRow,
+        headerRowIdx === tbl.headerRowIdx ? tbl.defaultNameCol : -1
+      );
+
+      const fieldConfigs = [
+        { chkId: 'impChkStt', selId: 'impColStt', col: detected.sttCol },
+        { chkId: 'impChkName', selId: 'impColName', col: detected.nameCol },
+        { chkId: 'impChkBase', selId: 'impColBase', col: detected.baseCol },
+        { chkId: 'impChkDeduct', selId: 'impColDeduct', col: detected.deductCol }
+      ];
+
+      fieldConfigs.forEach(({ chkId, selId, col }) => {
+        const sel = document.getElementById(selId);
+        sel.innerHTML = '';
+        const noneOpt = document.createElement('option');
+        noneOpt.value = '-1';
+        noneOpt.textContent = '-- Không chọn --';
+        sel.appendChild(noneOpt);
+
+        for (let c = 0; c < maxCols; c++) {
+          const headerText = String(headerRow[c] ?? '').trim();
+          const colLetter = colNumToLetter(c + 1);
+          const opt = document.createElement('option');
+          opt.value = String(c);
+          opt.textContent = headerText ? `Cột ${colLetter} — ${headerText}` : `Cột ${colLetter}`;
+          sel.appendChild(opt);
+        }
+
+        sel.value = col >= 0 ? String(col) : '-1';
+        document.getElementById(chkId).checked = col >= 0;
+      });
+
+      syncImportSelectorStates();
+      refreshImportPreview();
+    }
+
+    function syncImportSelectorStates() {
+      [
+        ['impChkStt', 'impColStt'],
+        ['impChkName', 'impColName'],
+        ['impChkBase', 'impColBase'],
+        ['impChkDeduct', 'impColDeduct']
+      ].forEach(([chkId, selId]) => {
+        const checked = document.getElementById(chkId).checked;
+        const sel = document.getElementById(selId);
+        sel.disabled = !checked;
+        sel.classList.toggle('opacity-50', !checked);
+      });
+    }
+
+    function getImportConfig() {
+      return {
+        headerRowIdx: parseInt(document.getElementById('importHeaderRowSelect').value, 10) || 0,
+        unitMode: document.getElementById('impUnitMode').value || 'million',
+        useStt: document.getElementById('impChkStt').checked,
+        sttCol: parseInt(document.getElementById('impColStt').value, 10),
+        useName: document.getElementById('impChkName').checked,
+        nameCol: parseInt(document.getElementById('impColName').value, 10),
+        useBase: document.getElementById('impChkBase').checked,
+        baseCol: parseInt(document.getElementById('impColBase').value, 10),
+        useDeduct: document.getElementById('impChkDeduct').checked,
+        deductCol: parseInt(document.getElementById('impColDeduct').value, 10)
+      };
+    }
+
+    function buildEmployeesFromImportConfig(tbl, cfg) {
+      const rows = tbl.rows || [];
+      const divisor = cfg.unitMode === 'vnd' ? 1000000 : 1;
+      const useSttCol = cfg.useStt && cfg.sttCol >= 0;
+      const useNameCol = cfg.useName && cfg.nameCol >= 0;
+      const useBaseCol = cfg.useBase && cfg.baseCol >= 0;
+      const useDeductCol = cfg.useDeduct && cfg.deductCol >= 0;
+
+      const activeCols = [];
+      if (useSttCol) activeCols.push(cfg.sttCol);
+      if (useNameCol) activeCols.push(cfg.nameCol);
+      if (useBaseCol) activeCols.push(cfg.baseCol);
+      if (useDeductCol) activeCols.push(cfg.deductCol);
+
+      if (activeCols.length === 0) return [];
+
+      const emps = [];
+      let emptyStreak = 0;
+
+      for (let rr = cfg.headerRowIdx + 1; rr < rows.length; rr++) {
+        const dataRow = rows[rr] || [];
+
+        if (useNameCol) {
+          const rawName = String(dataRow[cfg.nameCol] ?? '').trim();
+          const normName = normalizeHeader(rawName);
+          if (!rawName) {
+            emptyStreak++;
+            if (emptyStreak >= 2) break;
+            continue;
+          }
+          if (normName.startsWith('tong') || normName.includes('cong:') || normName === 'ho va ten' || normName === 'ten') {
+            break;
+          }
+        } else {
+          const hasValue = activeCols.some((cIdx) => String(dataRow[cIdx] ?? '').trim() !== '');
+          if (!hasValue) {
+            emptyStreak++;
+            if (emptyStreak >= 2) break;
+            continue;
+          }
+          const rowTextNorm = dataRow.slice(0, 3).map((v) => normalizeHeader(v)).join(' ');
+          if (rowTextNorm.startsWith('tong') || rowTextNorm.includes('tong cong')) {
+            break;
+          }
+        }
+
+        emptyStreak = 0;
+
+        const sttVal = useSttCol ? String(dataRow[cfg.sttCol] ?? '').trim() : '';
+        const nameVal = useNameCol ? String(dataRow[cfg.nameCol] ?? '').trim() : '';
+        const baseVal = useBaseCol ? Math.round((parseVNNumber(dataRow[cfg.baseCol]) / divisor) * 10000) / 10000 : 0;
+        const deductVal = useDeductCol ? Math.round((parseVNNumber(dataRow[cfg.deductCol]) / divisor) * 10000) / 10000 : 0;
+
+        emps.push({
+          stt: sttVal,
+          name: nameVal,
+          baseSalary: baseVal,
+          mode: 'workday',
+          paidLeave: 0,
+          unpaidLeave: 0,
+          bonus: 0,
+          deduct: deductVal,
+          note: ''
+        });
+      }
+
+      return emps;
+    }
+
+    function refreshImportPreview() {
+      const tbl = importState.currentTable;
+      if (!tbl) return;
+      const cfg = getImportConfig();
+      const emps = buildEmployeesFromImportConfig(tbl, cfg);
+
+      document.getElementById('importPreviewCount').textContent = `Sẽ nhập ${emps.length} dòng`;
+      const tbody = document.getElementById('importPreviewBody');
+      if (emps.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-3 text-center text-slate-400 italic">Chưa có dữ liệu phù hợp với cột đang chọn.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = emps.slice(0, 5).map((emp, idx) => `
+        <tr class="bg-white">
+          <td class="py-1.5 px-2.5 text-center text-slate-600">${escapeHtml(getEmpStt(emp, idx))}</td>
+          <td class="py-1.5 px-2.5 font-medium text-slate-900">${emp.name ? escapeHtml(emp.name) : '<span class="text-slate-300">(trống)</span>'}</td>
+          <td class="py-1.5 px-2.5 text-right text-slate-800">${cfg.useBase && cfg.baseCol >= 0 ? formatNum(emp.baseSalary) : '<span class="text-slate-300">-</span>'}</td>
+          <td class="py-1.5 px-2.5 text-right text-rose-600">${cfg.useDeduct && cfg.deductCol >= 0 ? formatNum(emp.deduct) : '<span class="text-slate-300">-</span>'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function confirmColumnImport() {
+      const tbl = importState.currentTable;
+      if (!tbl) return;
+      const cfg = getImportConfig();
+      const emps = buildEmployeesFromImportConfig(tbl, cfg);
+      if (emps.length === 0) {
+        showToast('Hãy chọn ít nhất 1 cột có dữ liệu để nhập.');
+        return;
+      }
+
+      const importedCols = [];
+      if (cfg.useStt && cfg.sttCol >= 0) importedCols.push('STT');
+      if (cfg.useName && cfg.nameCol >= 0) importedCols.push('Tên');
+      if (cfg.useBase && cfg.baseCol >= 0) importedCols.push('Lương CB');
+      if (cfg.useDeduct && cfg.deductCol >= 0) importedCols.push('Tạm ứng');
+
+      closeModal('importColumnModal');
+      applyImportedEmployees(emps, importedCols);
+    }
+
+    function applyImportedEmployees(employees, importedCols) {
+      state.employees = employees;
       saveDraft();
       renderAll();
-      showToast(`Đã nhập STT & Tên của ${tbl.employees.length} nhân viên!`);
+      const colSummary = importedCols && importedCols.length > 0 ? ` (${importedCols.join(', ')})` : '';
+      showToast(`Đã nhập ${employees.length} nhân viên${colSummary}!`);
     }
+
+    document.getElementById('importHeaderRowSelect').addEventListener('change', function (e) {
+      populateImportColumnSelectors(parseInt(e.target.value, 10) || 0);
+    });
+
+    document.getElementById('impUnitMode').addEventListener('change', refreshImportPreview);
+
+    [
+      ['impChkStt', 'impColStt'],
+      ['impChkName', 'impColName'],
+      ['impChkBase', 'impColBase'],
+      ['impChkDeduct', 'impColDeduct']
+    ].forEach(([chkId, selId]) => {
+      document.getElementById(chkId).addEventListener('change', function () {
+        syncImportSelectorStates();
+        refreshImportPreview();
+      });
+      document.getElementById(selId).addEventListener('change', function (e) {
+        if (parseInt(e.target.value, 10) >= 0) {
+          document.getElementById(chkId).checked = true;
+          syncImportSelectorStates();
+        }
+        refreshImportPreview();
+      });
+    });
+
+    document.getElementById('btnBackToSheetPicker').addEventListener('click', function () {
+      closeModal('importColumnModal');
+      if (importState.tables.length > 1) {
+        openSheetPicker(importState.tables);
+      }
+    });
+
+    document.getElementById('btnConfirmImport').addEventListener('click', confirmColumnImport);
 
     // --- Modal Kiểm tra trước khi xuất ---
     function openPreExportModal(type) {
@@ -1164,8 +1576,11 @@
             ? `ROUNDUP(ROUND(${baseL}${r}+${bonusL}${r}-${deductL}${r}-${unpaidL}${r}*1,9),1)`
             : `ROUNDUP(ROUND((${baseL}${r}*${workL}${r})/$F$2+${bonusL}${r}-${deductL}${r}-${unpaidL}${r}*1,9),1)`;
 
+          const rawStt = getEmpStt(emp, idx);
+          const excelStt = /^\d+$/.test(String(rawStt).trim()) ? Number(rawStt) : rawStt;
+
           const valMap = {
-            stt: idx + 1,
+            stt: excelStt,
             name: emp.name || '',
             base: c.base,
             mode: emp.mode === 'fixed' ? 'Cố định' : 'Theo công',
@@ -1344,7 +1759,7 @@
 
         return `
           <tr style="background:${idx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
-            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${idx + 1}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${escapeHtml(getEmpStt(emp, idx))}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;font-weight:600;">${escapeHtml(emp.name)}</td>
             <td style="border:1px solid #cbd5e1;padding:8px;text-align:right;">${formatNum(c.base)}</td>
             ${hideMode ? '' : `<td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${emp.mode === 'fixed' ? 'Cố định' : 'Theo công'}</td>`}
