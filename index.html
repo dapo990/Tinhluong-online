@@ -99,7 +99,7 @@
 
     <!-- Thanh cấu hình tháng & thống kê nhanh -->
     <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
         <div>
           <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Tháng tính lương</label>
           <select id="monthSelect" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-slate-50 font-medium focus:border-blue-500 focus:outline-none">
@@ -120,7 +120,12 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Năm</label>
-          <input type="number" id="yearInput" min="2020" max="2099" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-slate-50 font-medium focus:border-blue-500 focus:outline-none" />
+          <input type="number" id="yearInput" min="1900" max="2100" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-slate-50 font-medium focus:border-blue-500 focus:outline-none" />
+        </div>
+
+        <div class="col-span-2 sm:col-span-1">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Chọn nhanh theo lịch</label>
+          <input type="month" id="calendarMonthPicker" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-slate-50 font-medium focus:border-blue-500 focus:outline-none" />
         </div>
 
         <div class="bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
@@ -465,7 +470,7 @@
 
     // --- Tiện ích định dạng & tính toán (Đơn vị: Triệu đồng) ---
     function getDaysInMonth(month, year) {
-      return new Date(year, month, 0).getDate();
+      return new Date(Date.UTC(year, month, 0)).getUTCDate();
     }
 
     function getStandardWorkdays(month, year) {
@@ -657,6 +662,7 @@
 
       document.getElementById('monthSelect').value = String(state.month);
       document.getElementById('yearInput').value = String(state.year);
+      document.getElementById('calendarMonthPicker').value = `${String(state.year).padStart(4, '0')}-${String(state.month).padStart(2, '0')}`;
       document.getElementById('hideModeExport').checked = state.hideModeExport;
       document.getElementById('hideFormulaExport').checked = state.hideFormulaExport;
       document.getElementById('daysInMonthDisplay').textContent = daysInMonth;
@@ -1641,9 +1647,9 @@
         titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
         ws.getRow(1).height = 28;
 
-        // Dòng 2: Thông số ngày công (dùng Date.UTC để tránh lệch múi giờ xuống tháng trước)
+        // Dòng 2: Thông số ngày công (dùng công thức lịch DATE thuần túy)
         ws.getCell('A2').value = 'Kỳ lương:';
-        ws.getCell('B2').value = new Date(Date.UTC(state.year, state.month - 1, 1));
+        ws.getCell('B2').value = { formula: `DATE(${state.year},${state.month},1)`, result: new Date(Date.UTC(state.year, state.month - 1, 1)) };
         ws.getCell('B2').numFmt = 'mm/yyyy';
         ws.getCell('C2').value = 'Số ngày tháng:';
         ws.getCell('D2').value = { formula: 'DAY(EOMONTH($B$2,0))', result: daysInMonth };
@@ -2179,12 +2185,41 @@
       renderAll();
     });
 
+    document.getElementById('yearInput').addEventListener('input', function (e) {
+      const raw = String(e.target.value).trim();
+      if (raw.length === 4) {
+        const y = parseInt(raw, 10);
+        if (y >= 1900 && y <= 2100) {
+          state.year = y;
+          saveDraft();
+          renderAll();
+        }
+      }
+    });
+
     document.getElementById('yearInput').addEventListener('change', function (e) {
       const y = parseInt(e.target.value, 10);
-      if (y >= 2020 && y <= 2099) {
+      if (y >= 1900 && y <= 2100) {
         state.year = y;
         saveDraft();
         renderAll();
+      } else {
+        e.target.value = String(state.year);
+      }
+    });
+
+    document.getElementById('calendarMonthPicker').addEventListener('change', function (e) {
+      const val = String(e.target.value || '').trim();
+      const m = val.match(/^(\d{4})-(\d{2})$/);
+      if (m) {
+        const y = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10);
+        if (y >= 1900 && y <= 2100 && mo >= 1 && mo <= 12) {
+          state.year = y;
+          state.month = mo;
+          saveDraft();
+          renderAll();
+        }
       }
     });
 
