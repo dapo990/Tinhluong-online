@@ -47,6 +47,18 @@
       border-color: #2563eb;
       box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
     }
+    .auto-fit-mirror {
+      font-size: 16px;
+      padding: 6px 10px;
+      border: 1px solid transparent;
+      white-space: pre;
+      visibility: hidden;
+      pointer-events: none;
+      user-select: none;
+    }
+    @media (min-width: 768px) {
+      .auto-fit-mirror { font-size: 14px; }
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen pb-24">
@@ -685,9 +697,13 @@
         tr.innerHTML = `
           <td class="py-2 px-2.5 text-center text-slate-500 font-medium">${escapeHtml(getEmpStt(emp, idx))}</td>
           <td class="py-2 px-2 sticky-name-col ${idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}">
-            <input type="text" value="${escapeHtml(emp.name)}" placeholder="Nhập họ tên"
-              onchange="updateField(${idx}, 'name', this.value)"
-              class="table-input font-semibold text-slate-900" />
+            <div class="inline-grid items-center min-w-full">
+              <span data-mirror class="auto-fit-mirror font-semibold max-w-[190px] sm:max-w-[320px] truncate col-start-1 row-start-1">${escapeHtml(emp.name || 'Nhập họ tên')}</span>
+              <input type="text" value="${escapeHtml(emp.name)}" placeholder="Nhập họ tên"
+                oninput="syncInputWidth(this, 'Nhập họ tên')"
+                onchange="updateField(${idx}, 'name', this.value)"
+                class="table-input font-semibold text-slate-900 col-start-1 row-start-1" />
+            </div>
           </td>
           <td class="py-2 px-2">
             <input type="text" inputmode="decimal" value="${emp.baseSalary ? formatNum(emp.baseSalary) : ''}" placeholder="0"
@@ -743,9 +759,13 @@
             ${formatNet(c.net)}
           </td>
           <td class="py-2 px-2">
-            <input type="text" value="${escapeHtml(emp.note)}" placeholder="Ghi chú..."
-              onchange="updateField(${idx}, 'note', this.value)"
-              class="table-input text-slate-700" />
+            <div class="inline-grid items-center min-w-full">
+              <span data-mirror class="auto-fit-mirror max-w-[360px] truncate col-start-1 row-start-1">${escapeHtml(emp.note || 'Ghi chú...')}</span>
+              <input type="text" value="${escapeHtml(emp.note)}" placeholder="Ghi chú..."
+                oninput="syncInputWidth(this, 'Ghi chú...')"
+                onchange="updateField(${idx}, 'note', this.value)"
+                class="table-input text-slate-700 col-start-1 row-start-1" />
+            </div>
           </td>
           <td data-cell="formula" class="py-2 px-3 text-xs text-slate-500 whitespace-nowrap">
             ${escapeHtml(c.formulaText)}
@@ -864,6 +884,14 @@
       });
 
       renderTotals({ sumBase, sumPaidLeave, sumUnpaidLeave, sumBonus, sumDeduct, sumNet });
+    }
+
+    function syncInputWidth(inputEl, fallbackPlaceholder) {
+      const wrap = inputEl && inputEl.parentElement;
+      const mirror = wrap && wrap.querySelector('[data-mirror]');
+      if (mirror) {
+        mirror.textContent = inputEl.value || fallbackPlaceholder || '';
+      }
     }
 
     // --- Thao tác dữ liệu nhân viên ---
@@ -1530,7 +1558,26 @@
       else if (type === 'png') await exportPNG();
     });
 
-    // --- Xuất Excel (ExcelJS: Tự động tính vị trí cột khi ẩn/hiện Chế độ & Cách tính) ---
+    function calcExcelTextWidth(text, isBold) {
+      const str = String(text ?? '');
+      if (!str) return 0;
+      const lines = str.split(/\r?\n/);
+      let maxW = 0;
+      lines.forEach((line) => {
+        let w = 0;
+        for (const ch of line) {
+          if (/[WM@#%&]/.test(ch)) w += 1.35;
+          else if (/[A-ZĐÂĂÊÔƠƯÁÀẢÃẠẤẦẨẪẬẮẰẲẴẶÉÈẺẼẸẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌỐỒỔỖỘỚỜỞỠỢÚÙỦŨỤỨỪỬỮỰÝỲỶỸỴ]/.test(ch)) w += 1.15;
+          else if (/[ilIjt1.,:;|!'\-\s]/.test(ch)) w += 0.65;
+          else w += 1.0;
+        }
+        if (isBold) w *= 1.08;
+        if (w > maxW) maxW = w;
+      });
+      return maxW;
+    }
+
+    // --- Xuất Excel (ExcelJS: Tự động tính vị trí cột & tự căn chỉnh độ rộng vừa chữ) ---
     async function exportExcel() {
       try {
         showToast('Đang tạo file Excel...');
@@ -1546,28 +1593,35 @@
 
         // Định nghĩa danh sách cột động
         const cols = [
-          { key: 'stt', title: 'STT', width: 6, align: 'center' },
-          { key: 'name', title: 'Họ và tên', width: 22, align: 'left' },
-          { key: 'base', title: 'Lương CB (tr)', width: 13, align: 'right', numFmt: '#,##0.##' }
+          { key: 'stt', title: 'STT', width: 6, maxWidth: 16, align: 'center' },
+          { key: 'name', title: 'Họ và tên', width: 18, maxWidth: 60, align: 'left', wrap: true },
+          { key: 'base', title: 'Lương CB (tr)', width: 13, maxWidth: 24, align: 'right', numFmt: '#,##0.##' }
         ];
         if (!hideMode) {
-          cols.push({ key: 'mode', title: 'Chế độ', width: 12, align: 'center' });
+          cols.push({ key: 'mode', title: 'Chế độ', width: 11, maxWidth: 18, align: 'center' });
         }
         cols.push(
-          { key: 'paidLeave', title: 'Nghỉ phép', width: 10, align: 'center', numFmt: '#,##0.##' },
-          { key: 'workDays', title: 'Ngày công', width: 10, align: 'center', numFmt: '#,##0.##' },
-          { key: 'unpaidLeave', title: 'K.phép (-1tr)', width: 13, align: 'center', numFmt: '#,##0.##' },
-          { key: 'bonus', title: 'Phụ cấp (tr)', width: 13, align: 'right', numFmt: '#,##0.##' },
-          { key: 'deduct', title: 'Tạm ứng (tr)', width: 13, align: 'right', numFmt: '#,##0.##' },
-          { key: 'net', title: 'Thực lãnh (tr)', width: 15, align: 'right', numFmt: '#,##0.0' },
-          { key: 'note', title: 'Ghi chú', width: 22, align: 'left' }
+          { key: 'paidLeave', title: 'Nghỉ phép', width: 10, maxWidth: 18, align: 'center', numFmt: '#,##0.##' },
+          { key: 'workDays', title: 'Ngày công', width: 10, maxWidth: 18, align: 'center', numFmt: '#,##0.##' },
+          { key: 'unpaidLeave', title: 'K.phép (-1tr)', width: 13, maxWidth: 20, align: 'center', numFmt: '#,##0.##' },
+          { key: 'bonus', title: 'Phụ cấp (tr)', width: 13, maxWidth: 22, align: 'right', numFmt: '#,##0.##' },
+          { key: 'deduct', title: 'Tạm ứng (tr)', width: 13, maxWidth: 22, align: 'right', numFmt: '#,##0.##' },
+          { key: 'net', title: 'Thực lãnh (tr)', width: 15, maxWidth: 24, align: 'right', numFmt: '#,##0.0' },
+          { key: 'note', title: 'Ghi chú', width: 18, maxWidth: 60, align: 'left', wrap: true }
         );
         if (!hideFormula) {
-          cols.push({ key: 'formula', title: 'Cách tính', width: 38, align: 'left' });
+          cols.push({ key: 'formula', title: 'Cách tính', width: 28, maxWidth: 65, align: 'left', wrap: true });
         }
 
         const idxOf = (key) => cols.findIndex((c) => c.key === key) + 1;
         const letterOf = (key) => colNumToLetter(idxOf(key));
+
+        const colMaxWidths = cols.map((c) => Math.max(c.width, calcExcelTextWidth(c.title, true) + 3.5));
+        const trackColWidth = (colIdx0, text, isBold, pad = 3) => {
+          if (colIdx0 < 0 || colIdx0 >= colMaxWidths.length) return;
+          const needed = calcExcelTextWidth(text, isBold) + pad;
+          if (needed > colMaxWidths[colIdx0]) colMaxWidths[colIdx0] = needed;
+        };
 
         const lastColIdx = cols.length;
         const baseL = letterOf('base');
@@ -1587,14 +1641,21 @@
         titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
         ws.getRow(1).height = 28;
 
-        // Dòng 2: Thông số ngày công
+        // Dòng 2: Thông số ngày công (dùng Date.UTC để tránh lệch múi giờ xuống tháng trước)
         ws.getCell('A2').value = 'Kỳ lương:';
-        ws.getCell('B2').value = new Date(state.year, state.month - 1, 1);
+        ws.getCell('B2').value = new Date(Date.UTC(state.year, state.month - 1, 1));
         ws.getCell('B2').numFmt = 'mm/yyyy';
         ws.getCell('C2').value = 'Số ngày tháng:';
         ws.getCell('D2').value = { formula: 'DAY(EOMONTH($B$2,0))', result: daysInMonth };
         ws.getCell('E2').value = 'Chia công (-2):';
         ws.getCell('F2').value = { formula: 'D2-2', result: stdDays };
+
+        trackColWidth(0, 'Kỳ lương:', true, 2.5);
+        trackColWidth(1, `${String(state.month).padStart(2, '0')}/${state.year}`, true, 3);
+        trackColWidth(2, 'Số ngày tháng:', true, 2.5);
+        trackColWidth(3, String(daysInMonth), true, 3);
+        trackColWidth(4, 'Chia công (-2):', true, 2.5);
+        trackColWidth(5, String(stdDays), true, 3);
 
         ['A2', 'C2', 'E2'].forEach((addr) => {
           ws.getCell(addr).font = { name: 'Arial', size: 10, bold: true };
@@ -1628,6 +1689,7 @@
         // Dòng 5+: Dữ liệu nhân viên
         const startRow = 5;
         let sumBase = 0, sumPaidLeave = 0, sumUnpaidLeave = 0, sumBonus = 0, sumDeduct = 0, sumNet = 0;
+        const rowTextSnapshots = [];
 
         state.employees.forEach((emp, idx) => {
           const r = startRow + idx;
@@ -1645,12 +1707,13 @@
 
           const rawStt = getEmpStt(emp, idx);
           const excelStt = /^\d+$/.test(String(rawStt).trim()) ? Number(rawStt) : rawStt;
+          const modeLabel = emp.mode === 'fixed' ? 'Cố định' : 'Theo công';
 
           const valMap = {
             stt: excelStt,
             name: emp.name || '',
             base: c.base,
-            mode: emp.mode === 'fixed' ? 'Cố định' : 'Theo công',
+            mode: modeLabel,
             paidLeave: c.paidLeave,
             workDays: { formula: `$D$2-${paidL}${r}`, result: c.days },
             unpaidLeave: c.unpaidLeave,
@@ -1661,10 +1724,25 @@
             formula: c.formulaText
           };
 
+          const displayMap = {
+            stt: String(excelStt),
+            name: emp.name || '',
+            base: formatNum(c.base),
+            mode: modeLabel,
+            paidLeave: formatNum(c.paidLeave),
+            workDays: formatNum(c.days),
+            unpaidLeave: formatNum(c.unpaidLeave),
+            bonus: formatNum(c.bonus),
+            deduct: formatNum(c.deduct),
+            net: formatNet(c.net),
+            note: emp.note || '',
+            formula: c.formulaText
+          };
+
           const row = ws.getRow(r);
           row.values = cols.map((col) => valMap[col.key]);
-          row.height = 22;
 
+          const rowWrapTexts = [];
           row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
             if (colNumber > lastColIdx) return;
             const colDef = cols[colNumber - 1];
@@ -1672,7 +1750,7 @@
             if (idx % 2 === 1) {
               cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
             }
-            cell.alignment = { horizontal: colDef.align, vertical: 'middle' };
+            cell.alignment = { horizontal: colDef.align, vertical: 'middle', wrapText: !!colDef.wrap };
             if (colDef.numFmt) cell.numFmt = colDef.numFmt;
 
             let fontColor = 'FF0F172A';
@@ -1682,16 +1760,23 @@
             else if (colDef.key === 'net') { isBold = true; }
 
             cell.font = { name: 'Arial', size: 10, bold: isBold, color: { argb: fontColor } };
+
+            const dispText = displayMap[colDef.key] || '';
+            trackColWidth(colNumber - 1, dispText, isBold, 3);
+            if (colDef.wrap && dispText) rowWrapTexts.push({ colIdx0: colNumber - 1, text: dispText });
           });
+
+          rowTextSnapshots.push({ row, rowWrapTexts });
         });
 
         const lastDataRow = startRow + state.employees.length - 1;
         const totalRowIdx = lastDataRow + 1;
         const hasAdj = state.adjustments && state.adjustments.length > 0;
+        const totalNameLabel = hasAdj ? `TỔNG LƯƠNG NV (${state.employees.length} NV)` : `TỔNG CỘNG (${state.employees.length} NV)`;
 
         const totalMap = {
           stt: '',
-          name: hasAdj ? `TỔNG LƯƠNG NV (${state.employees.length} NV)` : `TỔNG CỘNG (${state.employees.length} NV)`,
+          name: totalNameLabel,
           base: { formula: `SUM(${baseL}${startRow}:${baseL}${lastDataRow})`, result: Math.round(sumBase * 100) / 100 },
           mode: '',
           paidLeave: { formula: `SUM(${paidL}${startRow}:${paidL}${lastDataRow})`, result: Math.round(sumPaidLeave * 100) / 100 },
@@ -1700,6 +1785,21 @@
           bonus: { formula: `SUM(${bonusL}${startRow}:${bonusL}${lastDataRow})`, result: Math.round(sumBonus * 100) / 100 },
           deduct: { formula: `SUM(${deductL}${startRow}:${deductL}${lastDataRow})`, result: Math.round(sumDeduct * 100) / 100 },
           net: { formula: `SUM(${netL}${startRow}:${netL}${lastDataRow})`, result: Math.round(sumNet * 10) / 10 },
+          note: '',
+          formula: ''
+        };
+
+        const totalDisplayMap = {
+          stt: '',
+          name: totalNameLabel,
+          base: formatNum(sumBase),
+          mode: '',
+          paidLeave: formatNum(sumPaidLeave),
+          workDays: '',
+          unpaidLeave: formatNum(sumUnpaidLeave),
+          bonus: formatNum(sumBonus),
+          deduct: formatNum(sumDeduct),
+          net: formatNet(sumNet),
           note: '',
           formula: ''
         };
@@ -1721,9 +1821,11 @@
           };
           cell.alignment = { horizontal: colDef.align, vertical: 'middle' };
           if (colDef.numFmt && colDef.key !== 'workDays') cell.numFmt = colDef.numFmt;
+          trackColWidth(colNumber - 1, totalDisplayMap[colDef.key] || '', true, 3.5);
         });
 
         // Các dòng ghi chú +/- vào tổng lương
+        const adjRowMeta = [];
         if (hasAdj) {
           let curRow = totalRowIdx;
           state.adjustments.forEach((adj) => {
@@ -1741,7 +1843,6 @@
 
             const rObj = ws.getRow(curRow);
             rObj.values = adjVals;
-            rObj.height = 22;
 
             ws.mergeCells(curRow, 2, curRow, netIdx - 1);
             rObj.eachCell({ includeEmpty: true }, (cell, colNumber) => {
@@ -1750,12 +1851,15 @@
               cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isSub ? 'FFFFF1F2' : 'FFECFDF5' } };
               cell.font = { name: 'Arial', size: 10, bold: colNumber === 1 || colNumber === netIdx, color: { argb: isSub ? 'FFBE123C' : 'FF047857' } };
               if (colNumber === 1) cell.alignment = { horizontal: 'center', vertical: 'middle' };
-              else if (colNumber === 2) cell.alignment = { horizontal: 'left', vertical: 'middle' };
+              else if (colNumber === 2) cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
               else if (colNumber === netIdx) {
                 cell.alignment = { horizontal: 'right', vertical: 'middle' };
                 cell.numFmt = '+#,##0.##;-#,##0.##;0';
               }
             });
+
+            trackColWidth(netIdx - 1, formatSignedNum(signedAmt), true, 3.5);
+            adjRowMeta.push({ row: rObj, label });
           });
 
           const lastAdjRow = curRow;
@@ -1789,16 +1893,46 @@
               cell.numFmt = '#,##0.0#';
             }
           });
+
+          trackColWidth(netIdx - 1, formatNetTotal(grandTotal), true, 4);
         }
 
-        cols.forEach((col, i) => {
-          ws.getColumn(i + 1).width = col.width;
+        // Áp dụng độ rộng cột tự động vừa text
+        const finalColWidths = cols.map((col, i) => {
+          const w = Math.min(col.maxWidth || 40, Math.max(col.width, Math.ceil(colMaxWidths[i])));
+          ws.getColumn(i + 1).width = w;
+          return w;
         });
+
+        // Tự động tăng chiều cao dòng nếu nội dung dài hơn độ rộng tối đa của cột
+        rowTextSnapshots.forEach(({ row, rowWrapTexts }) => {
+          let maxLines = 1;
+          rowWrapTexts.forEach(({ colIdx0, text }) => {
+            const avail = Math.max(10, finalColWidths[colIdx0] - 2.5);
+            const explicitLines = String(text).split(/\r?\n/);
+            let totalLines = 0;
+            explicitLines.forEach((ln) => {
+              totalLines += Math.max(1, Math.ceil(calcExcelTextWidth(ln, false) / avail));
+            });
+            if (totalLines > maxLines) maxLines = totalLines;
+          });
+          row.height = Math.max(22, maxLines * 15 + 7);
+        });
+
+        if (adjRowMeta.length > 0) {
+          let mergedWidth = 0;
+          for (let ci = 1; ci < netIdx - 1; ci++) mergedWidth += finalColWidths[ci] || 12;
+          adjRowMeta.forEach(({ row, label }) => {
+            const avail = Math.max(20, mergedWidth - 3);
+            const linesCount = Math.max(1, Math.ceil(calcExcelTextWidth(label, false) / avail));
+            row.height = Math.max(22, linesCount * 15 + 7);
+          });
+        }
 
         const buffer = await wb.xlsx.writeBuffer();
         const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const filename = `Bang_Luong_T${String(state.month).padStart(2, '0')}_${state.year}.xlsx`;
-        openExportReadyModal(blob, filename, 'File Excel (.xlsx) đã đóng khung đầy đủ, có cột Ghi chú và công thức sống.', false);
+        openExportReadyModal(blob, filename, 'File Excel (.xlsx) đã đóng khung đầy đủ, tự căn chỉnh cột vừa chữ và có công thức sống.', false);
       } catch (err) {
         console.error(err);
         showToast('Có lỗi khi tạo file Excel.');
